@@ -1,0 +1,375 @@
+:root {
+  --bg0: #10151b;
+  --bg1: #182029;
+  --ink: #e8eef4;
+  --muted: #9aabbc;
+  --paper: #f7f1e6;
+  --teal: #2f8f99;
+  --teal-deep: #1f6f78;
+  --coral: #d2554a;
+  --line: rgba(232, 238, 244, 0.12);
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  font-family: 'Figtree', sans-serif;
+  color: var(--ink);
+  background: var(--bg0);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background:
+    radial-gradient(1000px 520px at 12% -10%, rgba(47, 143, 153, 0.22), transparent 60%),
+    radial-gradient(800px 480px at 90% 0%, rgba(210, 85, 74, 0.12), transparent 55%),
+    linear-gradient(160deg, var(--bg0), var(--bg1) 55%, #0c1015);
+  color: var(--ink);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.shell {
+  width: min(980px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 1.5rem 0 5rem;
+}
+
+.home {
+  min-height: 100vh;
+  display: grid;
+  align-content: start;
+  gap: 2.5rem;
+}
+
+.hero {
+  padding: 4.5rem 0 1rem;
+  animation: rise 700ms ease both;
+}
+
+.brand {
+  margin: 0;
+  font-family: 'Fraunces', serif;
+  font-size: clamp(3rem, 9vw, 5.5rem);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+}
+
+.hero h1 {
+  margin: 1.1rem 0 0.7rem;
+  max-width: 14ch;
+  font-family: 'Fraunces', serif;
+  font-weight: 500;
+  font-size: clamp(1.5rem, 3.4vw, 2.2rem);
+  line-height: 1.15;
+}
+
+.sub {
+  margin: 0 0 1.6rem;
+  max-width: 36rem;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.8rem;
+  padding: 0.7rem 1.2rem;
+  border-radius: 999px;
+  background: var(--teal);
+  color: #041014;
+  font-weight: 600;
+  transition: transform 180ms ease, background 180ms ease;
+}
+
+.primary:hover {
+  background: #3aa5af;
+  transform: translateY(-1px);
+}
+
+.page-list {
+  display: grid;
+  gap: 0.9rem;
+  animation: rise 900ms ease both;
+}
+
+.page-card {
+  display: grid;
+  grid-template-columns: 104px 1fr auto;
+  gap: 1rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.75rem;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  background: rgba(255, 255, 255, 0.03);
+  transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
+}
+
+.page-card:hover {
+  border-color: rgba(47, 143, 153, 0.45);
+  background: rgba(255, 255, 255, 0.05);
+  transform: translateY(-1px);
+}
+
+.thumb {
+  width: 104px;
+  height: 72px;
+  border-radius: 0.75rem;
+  background:
+    linear-gradient(180deg, rgba(16, 21, 27, 0.04), rgba(16, 21, 27, 0.08)),
+    var(--paper);
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.copy {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.copy strong {
+  font-size: 1.05rem;
+}
+
+.copy span,
+.pad-meta time,
+.lede,
+.delete {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.delete {
+  padding: 0.4rem 0.6rem;
+}
+
+.delete:hover {
+  color: var(--coral);
+}
+
+.timeline-view {
+  animation: rise 500ms ease both;
+}
+
+.timeline-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 1rem 0 1.2rem;
+  background: linear-gradient(180deg, rgba(16, 21, 27, 0.96), rgba(16, 21, 27, 0.82) 70%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.back {
+  margin-bottom: 0.8rem;
+  color: var(--muted);
+}
+
+.page-title {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: 'Fraunces', serif;
+  font-size: clamp(2rem, 5vw, 3rem);
+  letter-spacing: -0.03em;
+  outline: none;
+}
+
+.lede {
+  margin: 0.45rem 0 0;
+}
+
+.timeline {
+  position: relative;
+  display: grid;
+  gap: 1.4rem;
+  padding: 0.5rem 0 2rem;
+}
+
+.rail {
+  position: absolute;
+  top: 0.4rem;
+  bottom: 0.4rem;
+  left: 0.55rem;
+  width: 2px;
+  background: linear-gradient(180deg, transparent, rgba(47, 143, 153, 0.55), transparent);
+}
+
+.timeline-item {
+  position: relative;
+  padding-left: 2rem;
+}
+
+.dot {
+  position: absolute;
+  top: 1.35rem;
+  left: 0.25rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: 0 0 0 5px rgba(47, 143, 153, 0.16);
+}
+
+.pad {
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.pad.is-active {
+  border-color: rgba(47, 143, 153, 0.35);
+}
+
+.pad-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+}
+
+.pad-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.pad-tools button,
+.pad-tools .size {
+  min-height: 2rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.pad-tools button.on {
+  border-color: rgba(47, 143, 153, 0.55);
+  background: rgba(47, 143, 153, 0.18);
+}
+
+.pad-tools button.ghost:disabled,
+.pad-tools button:disabled {
+  opacity: 0.4;
+}
+
+.swatches {
+  display: inline-flex;
+  gap: 0.35rem;
+  padding: 0 0.2rem;
+}
+
+.swatch {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 2px solid transparent;
+}
+
+.swatch.on {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px rgba(47, 143, 153, 0.55);
+}
+
+.size {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.size input {
+  width: 72px;
+}
+
+.pad-surface {
+  background: var(--paper);
+}
+
+.pad-surface canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.composer {
+  position: sticky;
+  bottom: 1rem;
+  display: flex;
+  justify-content: center;
+  padding-top: 0.5rem;
+}
+
+.add-pad {
+  min-width: 12rem;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 720px) {
+  .shell {
+    width: min(100% - 1.2rem, 980px);
+  }
+
+  .hero {
+    padding-top: 2.8rem;
+  }
+
+  .page-card {
+    grid-template-columns: 84px 1fr;
+  }
+
+  .delete {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .pad-meta {
+    align-items: stretch;
+  }
+}
