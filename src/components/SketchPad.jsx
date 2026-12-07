@@ -162,6 +162,11 @@ function drawPad(ctx, marks, width, height, skipId = null) {
   ctx.globalCompositeOperation = 'source-over'
 }
 
+function initialInteractionMode() {
+  if (typeof window === 'undefined') return 'write'
+  return window.matchMedia('(pointer: coarse)').matches ? 'view' : 'write'
+}
+
 export default function SketchPad({ pad, onChange, active, onMovePointerDown, onOpenLibrary }) {
   const canvasRef = useRef(null)
   const surfaceRef = useRef(null)
@@ -181,8 +186,10 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
   const [draft, setDraft] = useState(null)
   const [surfaceSize, setSurfaceSize] = useState({ width: CANVAS_WIDTH, height: padHeight })
   const [movingNoteId, setMovingNoteId] = useState(null)
+  const [interaction, setInteraction] = useState(initialInteractionMode)
   const mode = pad.mode === 'text' ? 'text' : 'sketch'
   const isSketch = mode === 'sketch'
+  const canWrite = interaction === 'write'
 
   useEffect(() => {
     setLiveHeight(padHeight)
@@ -233,6 +240,21 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
     setTool(nextTool)
   }
 
+  function setInteractionMode(next) {
+    if (next === interaction) return
+    if (next === 'view') {
+      drawingRef.current = false
+      if (draftRef.current) finishTextDraft()
+      textMoveRef.current = null
+      setMovingNoteId(null)
+    }
+    setInteraction(next)
+  }
+
+  function toggleInteraction() {
+    setInteractionMode(interaction === 'write' ? 'view' : 'write')
+  }
+
   function setMode(nextMode) {
     if (nextMode === mode) return
     if (draftRef.current) finishTextDraft()
@@ -267,18 +289,22 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
       ...pad,
       noteBody,
       mode: 'text',
+      height: liveHeight,
       updatedAt: new Date().toISOString(),
     })
   }
 
   function beginResize(event) {
-    if (!active) return
+    if (!active || !canWrite) return
     event.preventDefault()
     event.stopPropagation()
     finishTextDraft()
     const canvas = canvasRef.current
-    const displayWidth = canvas?.getBoundingClientRect().width || CANVAS_WIDTH
-    const scale = displayWidth / CANVAS_WIDTH
+    const displayWidth =
+      canvas?.getBoundingClientRect().width ||
+      surfaceRef.current?.getBoundingClientRect().width ||
+      CANVAS_WIDTH
+    const scale = isSketch ? displayWidth / CANVAS_WIDTH : 1
     resizeRef.current = { startY: event.clientY, startHeight: liveHeight, current: liveHeight, scale }
 
     function onMove(moveEvent) {
@@ -298,17 +324,18 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
       resizeRef.current = null
       setLiveHeight(next)
       const canvas = canvasRef.current
-      if (canvas) {
+      if (isSketch && canvas) {
         canvas.height = next
         canvas.width = CANVAS_WIDTH
         drawPad(canvas.getContext('2d'), marksRef.current, CANVAS_WIDTH, next)
       }
-      const preview = canvas ? canvas.toDataURL('image/png') : pad.preview
+      const preview = isSketch && canvas ? canvas.toDataURL('image/png') : pad.preview
       onChange({
         ...pad,
         strokes: marksRef.current,
         preview,
         height: next,
+        mode,
         updatedAt: new Date().toISOString(),
       })
     }
@@ -504,7 +531,7 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
   }
 
   function start(event) {
-    if (!active) return
+    if (!active || !canWrite) return
     event.preventDefault()
     const canvas = canvasRef.current
     const point = pointFromEvent(event, canvas)
@@ -535,7 +562,7 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
   }
 
   function move(event) {
-    if (!active) return
+    if (!active || !canWrite) return
     if (textMoveRef.current && !textMoveRef.current.draft) {
       moveNote(event)
       return
@@ -588,7 +615,9 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
   const draftFontSize = draft ? fontSizeFor(draft.size) * scale : 16
 
   return (
-    <article className={`pad ${active ? 'is-active' : ''} is-${mode}`}>
+    <article
+      className={`pad ${active ? 'is-active' : ''} is-${mode} ${canWrite ? 'is-writing' : 'is-viewing'}`}
+    >
       <header className="pad-meta">
         <div className="pad-meta-left">
           {onMovePointerDown ? (
@@ -659,7 +688,27 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
               Text
             </button>
           </div>
-          {isSketch ? (
+          <div className="pad-mode-switch" role="tablist" aria-label="Interaction mode">
+            <button
+              type="button"
+              role="tab"
+              className={!canWrite ? 'on' : ''}
+              aria-selected={!canWrite}
+              onClick={() => setInteractionMode('view')}
+            >
+              View
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className={canWrite ? 'on' : ''}
+              aria-selected={canWrite}
+              onClick={() => setInteractionMode('write')}
+            >
+              Write
+            </button>
+          </div>
+          {isSketch && canWrite ? (
             <>
               <button type="button" className={tool === 'pen' ? 'on' : ''} onClick={() => selectTool('pen')}>
                 Pen
@@ -715,7 +764,9 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
       {isSketch ? (
         <div
           ref={surfaceRef}
-          className={`pad-surface ${tool === 'text' ? 'is-typing' : ''} ${movingNoteId ? 'is-moving-note' : ''}`}
+          className={`pad-surface ${tool === 'text' ? 'is-typing' : ''} ${movingNoteId ? 'is-moving-note' : ''} ${
+            canWrite ? 'is-writing' : 'is-viewing'
+          }`}
         >
           <canvas
             ref={canvasRef}
@@ -726,7 +777,7 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
             onPointerUp={end}
             onPointerCancel={end}
           />
-          {draft ? (
+          {draft && canWrite ? (
             <div
               className="pad-text-editor"
               style={{
@@ -807,28 +858,59 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
               />
             </div>
           ) : null}
-          <button
-            type="button"
-            className="pad-resize"
-            aria-label="Adjust sketch pad height"
-            title="Drag to extend or shrink"
-            onPointerDown={beginResize}
-          >
-            <span aria-hidden="true" />
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className="pad-resize"
+              aria-label="Adjust pad height"
+              title="Drag to extend or shrink"
+              onPointerDown={beginResize}
+            >
+              <span aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
       ) : (
-        <div className="pad-note">
+        <div
+          className={`pad-note ${canWrite ? 'is-writing' : 'is-viewing'}`}
+          style={{ minHeight: liveHeight }}
+        >
           <textarea
             className="pad-note-body"
             value={pad.noteBody || ''}
-            placeholder="Write a normal note…"
+            placeholder={canWrite ? 'Write a normal note…' : 'Switch to Write to edit this note.'}
             aria-label="Note body"
-            rows={12}
+            readOnly={!canWrite}
+            style={{ minHeight: Math.max(liveHeight - 28, 160) }}
             onChange={(event) => updateNoteBody(event.target.value)}
           />
+          {canWrite ? (
+            <button
+              type="button"
+              className="pad-resize"
+              aria-label="Adjust pad height"
+              title="Drag to extend or shrink"
+              onPointerDown={beginResize}
+            >
+              <span aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
       )}
+
+      <div className="pad-interaction-dock">
+        <button
+          type="button"
+          className={`pad-interaction-toggle ${canWrite ? 'is-write' : 'is-view'}`}
+          aria-pressed={canWrite}
+          aria-label={canWrite ? 'Switch to view mode' : 'Switch to write mode'}
+          title={canWrite ? 'View — scroll without editing' : 'Write — draw or type'}
+          onClick={toggleInteraction}
+        >
+          <span className="pad-interaction-label">{canWrite ? 'Write' : 'View'}</span>
+          <span className="pad-interaction-hint">{canWrite ? 'Tap for View' : 'Tap for Write'}</span>
+        </button>
+      </div>
     </article>
   )
 }
