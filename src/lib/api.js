@@ -1,9 +1,12 @@
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/$/, '')
+// In dev, call same-origin /api and let Vite proxy to VITE_API_URL (avoids CORS / cold-start flakes).
+const API_URL = import.meta.env.DEV
+  ? ''
+  : (import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/$/, '')
 const TOKEN_KEY = 'inkline.auth.token'
 const USER_KEY = 'inkline.auth.user'
 
 export function getApiUrl() {
-  return API_URL
+  return API_URL || (import.meta.env.VITE_API_URL || '').replace(/\/$/, '') || window.location.origin
 }
 
 export function getStoredAuth() {
@@ -26,16 +29,30 @@ export function clearAuth() {
   localStorage.removeItem(USER_KEY)
 }
 
-async function request(path, { method = 'GET', token, body } = {}) {
-  const response = await fetch(`${API_URL}${path}`, {
-    method,
-    headers: {
-      Accept: 'application/json',
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  })
+async function request(path, { method = 'GET', token, body } = {}, attempt = 1) {
+  let response
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method,
+      headers: {
+        Accept: 'application/json',
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+  } catch (error) {
+    // Fly machines can sleep; one retry usually clears a cold-start "Failed to fetch".
+    if (attempt < 2) {
+      await new Promise((resolve) => setTimeout(resolve, 1200))
+      return request(path, { method, token, body }, attempt + 1)
+    }
+    throw new Error(
+      error?.message === 'Failed to fetch'
+        ? 'Cannot reach the API. Check your connection and try again.'
+        : error.message || 'Network error',
+    )
+  }
 
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
