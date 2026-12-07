@@ -856,21 +856,30 @@ button {
 
 .swatches {
   display: inline-flex;
-  gap: 0.35rem;
+  gap: 0.4rem;
   padding: 0 0.2rem;
+  align-items: center;
 }
 
+.pad-tools .swatch,
 .swatch {
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.45rem;
+  height: 1.45rem;
+  min-height: 1.45rem;
+  padding: 0;
   border-radius: 50%;
   background: var(--ink);
-  border: 2px solid transparent;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28);
 }
 
+.pad-tools .swatch.on,
 .swatch.on {
   border-color: #fff;
-  box-shadow: 0 0 0 2px rgba(47, 143, 153, 0.55);
+  background: var(--ink);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.28),
+    0 0 0 2px rgba(47, 143, 153, 0.7);
 }
 
 .size {
