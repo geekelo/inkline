@@ -6,7 +6,9 @@ import PageTimeline from './components/PageTimeline'
 import {
   clearAuth,
   fetchBootstrap,
+  forgotPassword,
   getStoredAuth,
+  resetPassword,
   signIn,
   signUp,
   storeAuth,
@@ -36,6 +38,7 @@ export default function App() {
   const [token, setToken] = useState(stored?.token || null)
   const [authReady, setAuthReady] = useState(!stored?.token)
   const [authError, setAuthError] = useState('')
+  const [authNotice, setAuthNotice] = useState('')
   const [pageId, setPageId] = useState(null)
   const [focusPadId, setFocusPadId] = useState(null)
   const [homeTab, setHomeTab] = useState('pages')
@@ -185,6 +188,7 @@ export default function App() {
 
   async function handleSignUp(values) {
     setAuthError('')
+    setAuthNotice('')
     try {
       const data = await signUp(values)
       await applyAuth(data)
@@ -195,11 +199,39 @@ export default function App() {
 
   async function handleSignIn(values) {
     setAuthError('')
+    setAuthNotice('')
     try {
       const data = await signIn(values)
       await applyAuth(data)
     } catch (error) {
       setAuthError(error.message || 'Sign-in failed')
+    }
+  }
+
+  async function handleForgotPassword(values) {
+    setAuthError('')
+    setAuthNotice('')
+    try {
+      const data = await forgotPassword(values)
+      if (data.resetUrl) {
+        setAuthNotice(`${data.message} Open reset link: ${data.resetUrl}`)
+      } else {
+        setAuthNotice(data.message || 'Check your email for a reset link.')
+      }
+    } catch (error) {
+      setAuthError(error.message || 'Could not start password reset')
+    }
+  }
+
+  async function handleResetPassword(values) {
+    setAuthError('')
+    setAuthNotice('')
+    try {
+      const data = await resetPassword(values)
+      await applyAuth(data)
+      setAuthNotice('Password updated. You are signed in.')
+    } catch (error) {
+      setAuthError(error.message || 'Could not reset password')
     }
   }
 
@@ -214,6 +246,7 @@ export default function App() {
     setHabits(loadHabits())
     setLibrary(loadLibrary())
     setAuthError('')
+    setAuthNotice('')
     setAuthReady(true)
   }
 
@@ -280,8 +313,11 @@ export default function App() {
             user={null}
             authReady={authReady}
             authError={authError}
+            authNotice={authNotice}
             onSignUp={handleSignUp}
             onSignIn={handleSignIn}
+            onForgotPassword={handleForgotPassword}
+            onResetPassword={handleResetPassword}
             onSignOut={handleSignOut}
           />
         </header>
@@ -330,8 +366,11 @@ export default function App() {
           user={user}
           authReady={authReady}
           authError={authError}
+          authNotice={authNotice}
           onSignUp={handleSignUp}
           onSignIn={handleSignIn}
+          onForgotPassword={handleForgotPassword}
+          onResetPassword={handleResetPassword}
           onSignOut={handleSignOut}
         />
         <button type="button" className="primary" onClick={startPage}>

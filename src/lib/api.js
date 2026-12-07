@@ -80,6 +80,20 @@ export function signIn({ email, password }) {
   })
 }
 
+export function forgotPassword({ email }) {
+  return request('/api/v1/auth/forgot_password', {
+    method: 'POST',
+    body: { email },
+  })
+}
+
+export function resetPassword({ token, password }) {
+  return request('/api/v1/auth/reset_password', {
+    method: 'POST',
+    body: { token, password },
+  })
+}
+
 export function fetchBootstrap(token) {
   return request('/api/v1/bootstrap', { token })
 }

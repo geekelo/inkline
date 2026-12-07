@@ -24,6 +24,7 @@ Email + password only.
 
 - **Sign up:** name, email, password
 - **Sign in:** email, password
+- **Forgot password:** email reset link → set a new password
 
 ## API setup
 
