@@ -1,12 +1,14 @@
+const DEFAULT_API_URL = 'https://inkline-api-geekelo.fly.dev'
+
 // In dev, call same-origin /api and let Vite proxy to VITE_API_URL (avoids CORS / cold-start flakes).
 const API_URL = import.meta.env.DEV
   ? ''
-  : (import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/$/, '')
+  : (import.meta.env.VITE_API_URL || DEFAULT_API_URL).replace(/\/$/, '')
 const TOKEN_KEY = 'inkline.auth.token'
 const USER_KEY = 'inkline.auth.user'
 
 export function getApiUrl() {
-  return API_URL || (import.meta.env.VITE_API_URL || '').replace(/\/$/, '') || window.location.origin
+  return API_URL || (import.meta.env.VITE_API_URL || DEFAULT_API_URL).replace(/\/$/, '')
 }
 
 export function getStoredAuth() {
