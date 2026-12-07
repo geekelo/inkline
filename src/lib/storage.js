@@ -10,6 +10,8 @@ function blankPad() {
     createdAt: new Date().toISOString(),
     title: '',
     description: '',
+    mode: 'sketch',
+    noteBody: '',
     strokes: [],
     preview: null,
     height: DEFAULT_PAD_HEIGHT,
@@ -43,8 +45,11 @@ function normalizePad(pad) {
     ...pad,
     title: pad.title || '',
     description: pad.description || '',
+    mode: pad.mode === 'text' ? 'text' : 'sketch',
+    noteBody: pad.noteBody || '',
     height: pad.height || DEFAULT_PAD_HEIGHT,
     strokes: Array.isArray(pad.strokes) ? pad.strokes : [],
+    libraryRef: pad.libraryRef || null,
   }
 }
 
@@ -97,5 +102,5 @@ export function createTodo(text = '') {
 export function padLabel(pad, index = 0) {
   const title = pad?.title?.trim()
   if (title) return title
-  return `Sketch pad ${index + 1}`
+  return pad?.mode === 'text' ? `Note ${index + 1}` : `Sketch pad ${index + 1}`
 }

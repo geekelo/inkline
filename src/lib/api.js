@@ -39,15 +39,25 @@ async function request(path, { method = 'GET', token, body } = {}) {
 
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw new Error(data.error || `Request failed (${response.status})`)
+    const message = Array.isArray(data.error)
+      ? data.error.join(', ')
+      : data.error || `Request failed (${response.status})`
+    throw new Error(message)
   }
   return data
 }
 
-export function signInWithGoogle(credential) {
-  return request('/api/v1/auth/google', {
+export function signUp({ name, email, password }) {
+  return request('/api/v1/auth/signup', {
     method: 'POST',
-    body: { credential },
+    body: { name, email, password },
+  })
+}
+
+export function signIn({ email, password }) {
+  return request('/api/v1/auth/signin', {
+    method: 'POST',
+    body: { email, password },
   })
 }
 
@@ -68,5 +78,13 @@ export function syncHabits(token, habits) {
     method: 'PUT',
     token,
     body: { habits },
+  })
+}
+
+export function syncLibrary(token, library) {
+  return request('/api/v1/library', {
+    method: 'PUT',
+    token,
+    body: { library },
   })
 }

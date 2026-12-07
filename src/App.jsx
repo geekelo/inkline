@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import AuthBar from './components/AuthBar'
 import HabitsHub from './components/HabitsHub'
+import LibraryHub from './components/LibraryHub'
 import PageTimeline from './components/PageTimeline'
 import {
   clearAuth,
   fetchBootstrap,
   getStoredAuth,
-  signInWithGoogle,
+  signIn,
+  signUp,
   storeAuth,
   syncHabits,
+  syncLibrary,
   syncPages,
 } from './lib/api'
 import { loadHabits, saveHabits } from './lib/habits'
+import { loadLibrary, saveLibrary } from './lib/library'
 import { createPage, loadPages, padLabel, savePages } from './lib/storage'
 
 function normalizeRemotePage(page) {
@@ -27,6 +31,7 @@ export default function App() {
   const stored = getStoredAuth()
   const [pages, setPages] = useState(() => loadPages())
   const [habits, setHabits] = useState(() => loadHabits())
+  const [library, setLibrary] = useState(() => loadLibrary())
   const [user, setUser] = useState(stored?.user || null)
   const [token, setToken] = useState(stored?.token || null)
   const [authReady, setAuthReady] = useState(!stored?.token)
@@ -34,10 +39,13 @@ export default function App() {
   const [pageId, setPageId] = useState(null)
   const [focusPadId, setFocusPadId] = useState(null)
   const [homeTab, setHomeTab] = useState('pages')
+  const [libraryFocus, setLibraryFocus] = useState(null)
   const skipNextPagesSync = useRef(false)
   const skipNextHabitsSync = useRef(false)
+  const skipNextLibrarySync = useRef(false)
   const pagesSyncTimer = useRef(null)
   const habitsSyncTimer = useRef(null)
+  const librarySyncTimer = useRef(null)
 
   useEffect(() => {
     savePages(pages)
@@ -46,6 +54,10 @@ export default function App() {
   useEffect(() => {
     saveHabits(habits)
   }, [habits])
+
+  useEffect(() => {
+    saveLibrary(library)
+  }, [library])
 
   useEffect(() => {
     if (!token) {
@@ -61,19 +73,24 @@ export default function App() {
         const remotePages = (data.pages || []).map(normalizeRemotePage)
         const localPages = loadPages()
         const localHabits = loadHabits()
+        const localLibrary = loadLibrary()
         const remoteHabits = data.habits || {}
+        const remoteLibrary = data.library || {}
         const remoteHasHabits =
           remoteHabits.bible ||
           (remoteHabits.books || []).length > 0 ||
           Object.keys(remoteHabits.checkIns || {}).length > 0
+        const remoteHasLibrary = Array.isArray(remoteLibrary.ebooks) && remoteLibrary.ebooks.length > 0
 
         skipNextPagesSync.current = Boolean(remotePages.length)
         skipNextHabitsSync.current = remoteHasHabits
+        skipNextLibrarySync.current = remoteHasLibrary
         setPages(remotePages.length ? remotePages : localPages)
         setHabits({
           ...(remoteHasHabits ? remoteHabits : localHabits),
           aiKey: localHabits.aiKey || remoteHabits.aiKey || '',
         })
+        setLibrary(remoteHasLibrary ? remoteLibrary : localLibrary)
         setUser(data.user)
         storeAuth(token, data.user)
         setAuthError('')
@@ -122,6 +139,19 @@ export default function App() {
     return () => clearTimeout(habitsSyncTimer.current)
   }, [habits, token, authReady])
 
+  useEffect(() => {
+    if (!token || !authReady) return undefined
+    if (skipNextLibrarySync.current) {
+      skipNextLibrarySync.current = false
+      return undefined
+    }
+    clearTimeout(librarySyncTimer.current)
+    librarySyncTimer.current = setTimeout(() => {
+      syncLibrary(token, library).catch((error) => setAuthError(error.message || 'Library sync failed'))
+    }, 600)
+    return () => clearTimeout(librarySyncTimer.current)
+  }, [library, token, authReady])
+
   const activePage = useMemo(
     () => pages.find((page) => page.id === pageId) || null,
     [pages, pageId],
@@ -147,17 +177,27 @@ export default function App() {
     [pages],
   )
 
-  async function handleCredential(credential, failureMessage) {
-    if (!credential) {
-      setAuthError(failureMessage || 'Google sign-in failed')
-      return
-    }
+  async function applyAuth(data) {
+    storeAuth(data.token, data.user)
+    setUser(data.user)
+    setToken(data.token)
+  }
+
+  async function handleSignUp(values) {
     setAuthError('')
     try {
-      const data = await signInWithGoogle(credential)
-      storeAuth(data.token, data.user)
-      setUser(data.user)
-      setToken(data.token)
+      const data = await signUp(values)
+      await applyAuth(data)
+    } catch (error) {
+      setAuthError(error.message || 'Sign-up failed')
+    }
+  }
+
+  async function handleSignIn(values) {
+    setAuthError('')
+    try {
+      const data = await signIn(values)
+      await applyAuth(data)
     } catch (error) {
       setAuthError(error.message || 'Sign-in failed')
     }
@@ -167,9 +207,17 @@ export default function App() {
     clearAuth()
     setToken(null)
     setUser(null)
+    setPageId(null)
+    setFocusPadId(null)
+    setHomeTab('pages')
+    setPages([createPage('First page')])
+    setHabits(loadHabits())
+    setLibrary(loadLibrary())
     setAuthError('')
     setAuthReady(true)
   }
+
+  const isAuthenticated = Boolean(user && token)
 
   function upsertPage(next) {
     setPages((current) => current.map((page) => (page.id === next.id ? next : page)))
@@ -187,6 +235,27 @@ export default function App() {
     setPageId(id)
   }
 
+  function openLibraryContent(ref) {
+    if (!ref) return
+    if (ref.kind === 'bible') {
+      setLibraryFocus({
+        section: 'bibles',
+        version: ref.version,
+        bookSlug: ref.bookSlug,
+        chapter: Number(ref.chapter),
+      })
+    } else if (ref.kind === 'ebook') {
+      setLibraryFocus({
+        section: 'ebooks',
+        ebookId: ref.ebookId,
+        chapterId: ref.chapterId,
+      })
+    }
+    setPageId(null)
+    setFocusPadId(null)
+    setHomeTab('library')
+  }
+
   function removePage(id) {
     setPages((current) => {
       const next = current.filter((page) => page.id !== id)
@@ -196,6 +265,40 @@ export default function App() {
       setPageId(null)
       setFocusPadId(null)
     }
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="shell home auth-gate">
+        <header className="hero">
+          <p className="brand">Inkline</p>
+          <h1>Sign in to continue.</h1>
+          <p className="sub">
+            Pages, sketches, to-dos, streaks, and the library unlock after you create an account or sign in.
+          </p>
+          <AuthBar
+            user={null}
+            authReady={authReady}
+            authError={authError}
+            onSignUp={handleSignUp}
+            onSignIn={handleSignIn}
+            onSignOut={handleSignOut}
+          />
+        </header>
+      </div>
+    )
+  }
+
+  if (!authReady) {
+    return (
+      <div className="shell home auth-gate">
+        <header className="hero">
+          <p className="brand">Inkline</p>
+          <h1>Loading your workspace…</h1>
+          <p className="sub">Syncing pages, streaks, and library from the API.</p>
+        </header>
+      </div>
+    )
   }
 
   if (activePage) {
@@ -209,6 +312,7 @@ export default function App() {
             setFocusPadId(null)
           }}
           onChange={upsertPage}
+          onOpenLibrary={openLibraryContent}
         />
       </div>
     )
@@ -226,7 +330,8 @@ export default function App() {
           user={user}
           authReady={authReady}
           authError={authError}
-          onCredential={handleCredential}
+          onSignUp={handleSignUp}
+          onSignIn={handleSignIn}
           onSignOut={handleSignOut}
         />
         <button type="button" className="primary" onClick={startPage}>
@@ -261,6 +366,15 @@ export default function App() {
           onClick={() => setHomeTab('streaks')}
         >
           Streaks
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={homeTab === 'library'}
+          className={homeTab === 'library' ? 'on' : ''}
+          onClick={() => setHomeTab('library')}
+        >
+          Library
         </button>
       </div>
 
@@ -365,6 +479,18 @@ export default function App() {
 
       {homeTab === 'streaks' ? (
         <HabitsHub habits={habits} pages={pages} onChange={setHabits} onOpenPad={openPage} />
+      ) : null}
+
+      {homeTab === 'library' ? (
+        <LibraryHub
+          key={JSON.stringify(libraryFocus || { section: 'bibles' })}
+          pages={pages}
+          library={library}
+          onLibraryChange={setLibrary}
+          initialFocus={libraryFocus}
+          onPagesChange={setPages}
+          onOpenSketch={openPage}
+        />
       ) : null}
     </div>
   )

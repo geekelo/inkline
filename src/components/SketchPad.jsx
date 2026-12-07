@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { libraryRefLabel } from '../lib/library'
 import { DEFAULT_PAD_HEIGHT, MAX_PAD_HEIGHT, MIN_PAD_HEIGHT } from '../lib/storage'
 
 const COLORS = [
@@ -161,7 +162,7 @@ function drawPad(ctx, marks, width, height, skipId = null) {
   ctx.globalCompositeOperation = 'source-over'
 }
 
-export default function SketchPad({ pad, onChange, active, onMovePointerDown }) {
+export default function SketchPad({ pad, onChange, active, onMovePointerDown, onOpenLibrary }) {
   const canvasRef = useRef(null)
   const surfaceRef = useRef(null)
   const textInputRef = useRef(null)
@@ -180,6 +181,8 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown }) 
   const [draft, setDraft] = useState(null)
   const [surfaceSize, setSurfaceSize] = useState({ width: CANVAS_WIDTH, height: padHeight })
   const [movingNoteId, setMovingNoteId] = useState(null)
+  const mode = pad.mode === 'text' ? 'text' : 'sketch'
+  const isSketch = mode === 'sketch'
 
   useEffect(() => {
     setLiveHeight(padHeight)
@@ -187,7 +190,7 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown }) 
 
   useEffect(() => {
     const surface = surfaceRef.current
-    if (!surface) return undefined
+    if (!surface || !isSketch) return undefined
 
     function measure() {
       const rect = surface.getBoundingClientRect()
@@ -202,9 +205,10 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown }) 
       observer?.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [liveHeight, pad.id])
+  }, [liveHeight, pad.id, isSketch])
 
   useEffect(() => {
+    if (!isSketch) return
     marksRef.current = pad.strokes || []
     const canvas = canvasRef.current
     if (!canvas) return
@@ -212,7 +216,7 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown }) 
     if (canvas.width !== CANVAS_WIDTH) canvas.width = CANVAS_WIDTH
     const ctx = canvas.getContext('2d')
     drawPad(ctx, marksRef.current, canvas.width, canvas.height, draft?.id)
-  }, [pad.id, pad.strokes, dirty, liveHeight, draft?.id])
+  }, [pad.id, pad.strokes, dirty, liveHeight, draft?.id, isSketch])
 
   useEffect(() => {
     draftRef.current = draft
@@ -229,22 +233,42 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown }) 
     setTool(nextTool)
   }
 
+  function setMode(nextMode) {
+    if (nextMode === mode) return
+    if (draftRef.current) finishTextDraft()
+    onChange({
+      ...pad,
+      mode: nextMode,
+      updatedAt: new Date().toISOString(),
+    })
+  }
+
   function commit(nextMarks, extras = {}) {
     marksRef.current = nextMarks
     const canvas = canvasRef.current
     if (canvas) {
       drawPad(canvas.getContext('2d'), nextMarks, canvas.width, canvas.height)
     }
-    const preview = canvas ? canvas.toDataURL('image/png') : null
+    const preview = canvas ? canvas.toDataURL('image/png') : pad.preview
     onChange({
       ...pad,
       strokes: nextMarks,
       preview,
       height: liveHeight,
+      mode,
       updatedAt: new Date().toISOString(),
       ...extras,
     })
     setDirty((value) => value + 1)
+  }
+
+  function updateNoteBody(noteBody) {
+    onChange({
+      ...pad,
+      noteBody,
+      mode: 'text',
+      updatedAt: new Date().toISOString(),
+    })
   }
 
   function beginResize(event) {
@@ -386,6 +410,7 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown }) 
     onChange({
       ...pad,
       [field]: value,
+      mode,
       updatedAt: new Date().toISOString(),
     })
   }
@@ -563,7 +588,7 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown }) 
   const draftFontSize = draft ? fontSizeFor(draft.size) * scale : 16
 
   return (
-    <article className={`pad ${active ? 'is-active' : ''}`}>
+    <article className={`pad ${active ? 'is-active' : ''} is-${mode}`}>
       <header className="pad-meta">
         <div className="pad-meta-left">
           {onMovePointerDown ? (
@@ -583,17 +608,26 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown }) 
             <input
               className="pad-title"
               value={pad.title || ''}
-              placeholder="Sketch pad title"
-              aria-label="Sketch pad title"
+              placeholder={isSketch ? 'Sketch pad title' : 'Note title'}
+              aria-label={isSketch ? 'Sketch pad title' : 'Note title'}
               onChange={(event) => updatePadMeta('title', event.target.value)}
             />
             <input
               className="pad-description"
               value={pad.description || ''}
               placeholder="Short description"
-              aria-label="Sketch pad description"
+              aria-label="Pad description"
               onChange={(event) => updatePadMeta('description', event.target.value)}
             />
+            {pad.libraryRef ? (
+              <button
+                type="button"
+                className="library-ref-chip"
+                onClick={() => onOpenLibrary?.(pad.libraryRef)}
+              >
+                {libraryRefLabel(pad.libraryRef)} · open content
+              </button>
+            ) : null}
             <time dateTime={pad.createdAt}>
               {new Date(pad.createdAt).toLocaleString(undefined, {
                 month: 'short',
@@ -604,160 +638,197 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown }) 
             </time>
           </div>
         </div>
-        <div className="pad-tools" aria-label="Drawing tools">
-          <button type="button" className={tool === 'pen' ? 'on' : ''} onClick={() => selectTool('pen')}>
-            Pen
-          </button>
-          <button type="button" className={tool === 'text' ? 'on' : ''} onClick={() => selectTool('text')}>
-            Type
-          </button>
-          <button type="button" className={tool === 'eraser' ? 'on' : ''} onClick={() => selectTool('eraser')}>
-            Eraser
-          </button>
-          <div className="swatches">
-            {COLORS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`swatch ${color === item.value && tool !== 'eraser' ? 'on' : ''}`}
-                style={{ '--ink': item.value }}
-                aria-label={item.label}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  if (tool === 'eraser') selectTool('pen')
-                  setColor(item.value)
-                  if (draftRef.current) updateDraft({ color: item.value })
-                }}
-              />
-            ))}
+        <div className="pad-tools" aria-label="Pad tools">
+          <div className="pad-mode-switch" role="tablist" aria-label="Pad mode">
+            <button
+              type="button"
+              role="tab"
+              className={isSketch ? 'on' : ''}
+              aria-selected={isSketch}
+              onClick={() => setMode('sketch')}
+            >
+              Sketch
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className={!isSketch ? 'on' : ''}
+              aria-selected={!isSketch}
+              onClick={() => setMode('text')}
+            >
+              Text
+            </button>
           </div>
-          <label className="size" onMouseDown={(event) => event.preventDefault()}>
-            <span>{tool === 'text' ? 'Size' : 'Width'}</span>
-            <input
-              type="range"
-              min="1"
-              max="18"
-              value={size}
-              onChange={(event) => {
-                const nextSize = Number(event.target.value)
-                setSize(nextSize)
-                if (draftRef.current) updateDraft({ size: nextSize })
-              }}
-            />
-          </label>
-          <button type="button" onClick={undo} disabled={!pad.strokes?.length && !draft}>
-            Undo
-          </button>
-          <button type="button" className="ghost" onClick={clearPad} disabled={!pad.strokes?.length && !draft}>
-            Clear
-          </button>
+          {isSketch ? (
+            <>
+              <button type="button" className={tool === 'pen' ? 'on' : ''} onClick={() => selectTool('pen')}>
+                Pen
+              </button>
+              <button type="button" className={tool === 'text' ? 'on' : ''} onClick={() => selectTool('text')}>
+                Type
+              </button>
+              <button type="button" className={tool === 'eraser' ? 'on' : ''} onClick={() => selectTool('eraser')}>
+                Eraser
+              </button>
+              <div className="swatches">
+                {COLORS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`swatch ${color === item.value && tool !== 'eraser' ? 'on' : ''}`}
+                    style={{ '--ink': item.value }}
+                    aria-label={item.label}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      if (tool === 'eraser') selectTool('pen')
+                      setColor(item.value)
+                      if (draftRef.current) updateDraft({ color: item.value })
+                    }}
+                  />
+                ))}
+              </div>
+              <label className="size" onMouseDown={(event) => event.preventDefault()}>
+                <span>{tool === 'text' ? 'Size' : 'Width'}</span>
+                <input
+                  type="range"
+                  min="1"
+                  max="18"
+                  value={size}
+                  onChange={(event) => {
+                    const nextSize = Number(event.target.value)
+                    setSize(nextSize)
+                    if (draftRef.current) updateDraft({ size: nextSize })
+                  }}
+                />
+              </label>
+              <button type="button" onClick={undo} disabled={!pad.strokes?.length && !draft}>
+                Undo
+              </button>
+              <button type="button" className="ghost" onClick={clearPad} disabled={!pad.strokes?.length && !draft}>
+                Clear
+              </button>
+            </>
+          ) : null}
         </div>
       </header>
 
-      <div
-        ref={surfaceRef}
-        className={`pad-surface ${tool === 'text' ? 'is-typing' : ''} ${movingNoteId ? 'is-moving-note' : ''}`}
-      >
-        <canvas
-          ref={canvasRef}
-          width={CANVAS_WIDTH}
-          height={liveHeight}
-          onPointerDown={start}
-          onPointerMove={move}
-          onPointerUp={end}
-          onPointerCancel={end}
-        />
-        {draft ? (
-          <div
-            className="pad-text-editor"
-            style={{
-              left: `${(draft.x / CANVAS_WIDTH) * 100}%`,
-              top: `${(draft.y / liveHeight) * 100}%`,
-              color: draft.color,
-              minWidth: `${Math.max(160, 8 * draftFontSize)}px`,
-            }}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) finishTextDraft()
-            }}
-          >
-            <button
-              type="button"
-              className="note-move"
-              aria-label="Move note"
-              title="Drag to move note"
-              onPointerDown={beginDraftMove}
-              onMouseDown={(event) => event.preventDefault()}
-            >
-              <span aria-hidden="true" />
-            </button>
-            <input
-              ref={noteTitleRef}
-              className="note-title-input"
-              value={draft.title}
-              placeholder="Note title"
-              aria-label="Note title"
-              onChange={(event) => updateDraft({ title: event.target.value })}
-              onPointerDown={(event) => event.stopPropagation()}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.preventDefault()
-                  setDraft(null)
-                  draftRef.current = null
-                }
-              }}
-            />
-            <input
-              className="note-description-input"
-              value={draft.description}
-              placeholder="Short description"
-              aria-label="Note description"
-              onChange={(event) => updateDraft({ description: event.target.value })}
-              onPointerDown={(event) => event.stopPropagation()}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.preventDefault()
-                  setDraft(null)
-                  draftRef.current = null
-                }
-              }}
-            />
-            <textarea
-              ref={textInputRef}
-              className="pad-text-input"
-              value={draft.text}
-              placeholder="Note body"
-              aria-label="Note body"
-              style={{
-                color: draft.color,
-                fontSize: `${draftFontSize}px`,
-                lineHeight: 1.35,
-              }}
-              onChange={(event) => updateDraft({ text: event.target.value })}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.preventDefault()
-                  setDraft(null)
-                  draftRef.current = null
-                }
-                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                  event.preventDefault()
-                  finishTextDraft()
-                }
-              }}
-              onPointerDown={(event) => event.stopPropagation()}
-            />
-          </div>
-        ) : null}
-        <button
-          type="button"
-          className="pad-resize"
-          aria-label="Adjust sketch pad height"
-          title="Drag to extend or shrink"
-          onPointerDown={beginResize}
+      {isSketch ? (
+        <div
+          ref={surfaceRef}
+          className={`pad-surface ${tool === 'text' ? 'is-typing' : ''} ${movingNoteId ? 'is-moving-note' : ''}`}
         >
-          <span aria-hidden="true" />
-        </button>
-      </div>
+          <canvas
+            ref={canvasRef}
+            width={CANVAS_WIDTH}
+            height={liveHeight}
+            onPointerDown={start}
+            onPointerMove={move}
+            onPointerUp={end}
+            onPointerCancel={end}
+          />
+          {draft ? (
+            <div
+              className="pad-text-editor"
+              style={{
+                left: `${(draft.x / CANVAS_WIDTH) * 100}%`,
+                top: `${(draft.y / liveHeight) * 100}%`,
+                color: draft.color,
+                minWidth: `${Math.max(160, 8 * draftFontSize)}px`,
+              }}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) finishTextDraft()
+              }}
+            >
+              <button
+                type="button"
+                className="note-move"
+                aria-label="Move note"
+                title="Drag to move note"
+                onPointerDown={beginDraftMove}
+                onMouseDown={(event) => event.preventDefault()}
+              >
+                <span aria-hidden="true" />
+              </button>
+              <input
+                ref={noteTitleRef}
+                className="note-title-input"
+                value={draft.title}
+                placeholder="Note title"
+                aria-label="Canvas note title"
+                onChange={(event) => updateDraft({ title: event.target.value })}
+                onPointerDown={(event) => event.stopPropagation()}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.preventDefault()
+                    setDraft(null)
+                    draftRef.current = null
+                  }
+                }}
+              />
+              <input
+                className="note-description-input"
+                value={draft.description}
+                placeholder="Short description"
+                aria-label="Canvas note description"
+                onChange={(event) => updateDraft({ description: event.target.value })}
+                onPointerDown={(event) => event.stopPropagation()}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.preventDefault()
+                    setDraft(null)
+                    draftRef.current = null
+                  }
+                }}
+              />
+              <textarea
+                ref={textInputRef}
+                className="pad-text-input"
+                value={draft.text}
+                placeholder="Note body"
+                aria-label="Canvas note body"
+                style={{
+                  color: draft.color,
+                  fontSize: `${draftFontSize}px`,
+                  lineHeight: 1.35,
+                }}
+                onChange={(event) => updateDraft({ text: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.preventDefault()
+                    setDraft(null)
+                    draftRef.current = null
+                  }
+                  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                    event.preventDefault()
+                    finishTextDraft()
+                  }
+                }}
+                onPointerDown={(event) => event.stopPropagation()}
+              />
+            </div>
+          ) : null}
+          <button
+            type="button"
+            className="pad-resize"
+            aria-label="Adjust sketch pad height"
+            title="Drag to extend or shrink"
+            onPointerDown={beginResize}
+          >
+            <span aria-hidden="true" />
+          </button>
+        </div>
+      ) : (
+        <div className="pad-note">
+          <textarea
+            className="pad-note-body"
+            value={pad.noteBody || ''}
+            placeholder="Write a normal note…"
+            aria-label="Note body"
+            rows={12}
+            onChange={(event) => updateNoteBody(event.target.value)}
+          />
+        </div>
+      )}
     </article>
   )
 }

@@ -1,6 +1,6 @@
 # Inkline
 
-Sketch-first notes, to-dos, and reading streaks.
+Sketch-first notes, to-dos, reading streaks, and a library.
 
 ## Apps
 
@@ -12,11 +12,18 @@ Sketch-first notes, to-dos, and reading streaks.
 ```bash
 npm install
 cp .env.example .env
-# set VITE_API_URL and VITE_GOOGLE_CLIENT_ID
+# set VITE_API_URL to your API base URL
 npm run dev
 ```
 
 Default Vite port: `5180`.
+
+## Auth
+
+Email + password only.
+
+- **Sign up:** name, email, password
+- **Sign in:** email, password
 
 ## API setup
 
@@ -29,11 +36,3 @@ cp .env.example .env
 bin/rails db:prepare
 PORT=3001 bin/rails server
 ```
-
-## Google Sign-In
-
-1. Create a Google OAuth **Web** client ID
-2. Authorized JavaScript origins: `http://localhost:5180`
-3. Put the same client ID in:
-   - `inkline/.env` → `VITE_GOOGLE_CLIENT_ID`
-   - `inkline_api/.env` → `GOOGLE_CLIENT_ID`

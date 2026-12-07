@@ -3,7 +3,7 @@ import SketchPad from './SketchPad'
 import TodoList from './TodoList'
 import { createPad } from '../lib/storage'
 
-export default function PageTimeline({ page, onChange, onBack, focusPadId = null }) {
+export default function PageTimeline({ page, onChange, onBack, focusPadId = null, onOpenLibrary }) {
   const endRef = useRef(null)
   const dragRef = useRef(null)
   const dragOverRef = useRef(null)
@@ -140,6 +140,7 @@ export default function PageTimeline({ page, onChange, onBack, focusPadId = null
               active
               onChange={updatePad}
               onMovePointerDown={(event) => beginPadDrag(event, pad.id)}
+              onOpenLibrary={onOpenLibrary}
             />
           </div>
         ))}
