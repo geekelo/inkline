@@ -1,13 +1,25 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import SketchPad from './SketchPad'
+import TodoList from './TodoList'
 import { createPad } from '../lib/storage'
 
-export default function PageTimeline({ page, onChange, onBack }) {
+export default function PageTimeline({ page, onChange, onBack, focusPadId = null }) {
   const endRef = useRef(null)
+  const dragRef = useRef(null)
+  const dragOverRef = useRef(null)
+  const [dragOverId, setDragOverId] = useState(null)
+  const [draggingId, setDraggingId] = useState(null)
 
   useEffect(() => {
+    if (focusPadId) return
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [page.pads.length])
+  }, [page.pads.length, focusPadId])
+
+  useEffect(() => {
+    if (!focusPadId) return
+    const node = document.querySelector(`[data-pad-id="${focusPadId}"]`)
+    node?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [focusPadId, page.id])
 
   function updatePad(nextPad) {
     onChange({
@@ -29,6 +41,64 @@ export default function PageTimeline({ page, onChange, onBack }) {
     onChange({ ...page, title, updatedAt: new Date().toISOString() })
   }
 
+  function updateTodos(todos) {
+    onChange({ ...page, todos, updatedAt: new Date().toISOString() })
+  }
+
+  function updateTodoDescription(todoDescription) {
+    onChange({ ...page, todoDescription, updatedAt: new Date().toISOString() })
+  }
+
+  function reorderPads(fromId, toId) {
+    if (!fromId || !toId || fromId === toId) return
+    const fromIndex = page.pads.findIndex((pad) => pad.id === fromId)
+    const toIndex = page.pads.findIndex((pad) => pad.id === toId)
+    if (fromIndex < 0 || toIndex < 0) return
+    const next = [...page.pads]
+    const [item] = next.splice(fromIndex, 1)
+    next.splice(toIndex, 0, item)
+    onChange({ ...page, pads: next, updatedAt: new Date().toISOString() })
+  }
+
+  function beginPadDrag(event, padId) {
+    event.preventDefault()
+    event.stopPropagation()
+    dragRef.current = { id: padId }
+    dragOverRef.current = padId
+    setDraggingId(padId)
+    setDragOverId(padId)
+
+    function onMove(moveEvent) {
+      const el = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)
+      const item = el?.closest?.('[data-pad-id]')
+      if (!item?.dataset.padId) return
+      dragOverRef.current = item.dataset.padId
+      setDragOverId(item.dataset.padId)
+    }
+
+    function onUp() {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      const fromId = dragRef.current?.id
+      const toId = dragOverRef.current
+      dragRef.current = null
+      dragOverRef.current = null
+      setDraggingId(null)
+      setDragOverId(null)
+      reorderPads(fromId, toId)
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
+
+  function openPad(padId) {
+    const node = document.querySelector(`[data-pad-id="${padId}"]`)
+    node?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
   return (
     <section className="timeline-view">
       <header className="timeline-header">
@@ -41,15 +111,36 @@ export default function PageTimeline({ page, onChange, onBack }) {
           onChange={(event) => rename(event.target.value)}
           aria-label="Page title"
         />
-        <p className="lede">A timeline of ink. Draw first. Type only if you need a title.</p>
+        <p className="lede">A timeline of ink. Draw, type, rearrange, and keep going.</p>
       </header>
+
+      <TodoList
+        todos={page.todos}
+        description={page.todoDescription}
+        pads={page.pads}
+        onChange={updateTodos}
+        onDescriptionChange={updateTodoDescription}
+        onOpenPad={openPad}
+      />
 
       <div className="timeline">
         <div className="rail" aria-hidden="true" />
-        {page.pads.map((pad, index) => (
-          <div className="timeline-item" key={pad.id}>
+        {page.pads.map((pad) => (
+          <div
+            className={`timeline-item ${draggingId === pad.id ? 'is-dragging' : ''} ${
+              dragOverId === pad.id && draggingId !== pad.id ? 'is-drop-target' : ''
+            } ${focusPadId === pad.id ? 'is-focused' : ''}`}
+            key={pad.id}
+            data-pad-id={pad.id}
+            id={`pad-${pad.id}`}
+          >
             <span className="dot" aria-hidden="true" />
-            <SketchPad pad={pad} active onChange={updatePad} />
+            <SketchPad
+              pad={pad}
+              active
+              onChange={updatePad}
+              onMovePointerDown={(event) => beginPadDrag(event, pad.id)}
+            />
           </div>
         ))}
         <div ref={endRef} />

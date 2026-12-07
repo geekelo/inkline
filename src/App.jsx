@@ -1,19 +1,175 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import AuthBar from './components/AuthBar'
+import HabitsHub from './components/HabitsHub'
 import PageTimeline from './components/PageTimeline'
-import { createPage, loadPages, savePages } from './lib/storage'
+import {
+  clearAuth,
+  fetchBootstrap,
+  getStoredAuth,
+  signInWithGoogle,
+  storeAuth,
+  syncHabits,
+  syncPages,
+} from './lib/api'
+import { loadHabits, saveHabits } from './lib/habits'
+import { createPage, loadPages, padLabel, savePages } from './lib/storage'
+
+function normalizeRemotePage(page) {
+  return {
+    ...page,
+    todoDescription: page.todoDescription || page.todo_description || '',
+    pads: Array.isArray(page.pads) ? page.pads : [],
+    todos: Array.isArray(page.todos) ? page.todos : [],
+  }
+}
 
 export default function App() {
+  const stored = getStoredAuth()
   const [pages, setPages] = useState(() => loadPages())
+  const [habits, setHabits] = useState(() => loadHabits())
+  const [user, setUser] = useState(stored?.user || null)
+  const [token, setToken] = useState(stored?.token || null)
+  const [authReady, setAuthReady] = useState(!stored?.token)
+  const [authError, setAuthError] = useState('')
   const [pageId, setPageId] = useState(null)
+  const [focusPadId, setFocusPadId] = useState(null)
+  const [homeTab, setHomeTab] = useState('pages')
+  const skipNextPagesSync = useRef(false)
+  const skipNextHabitsSync = useRef(false)
+  const pagesSyncTimer = useRef(null)
+  const habitsSyncTimer = useRef(null)
 
   useEffect(() => {
     savePages(pages)
   }, [pages])
 
+  useEffect(() => {
+    saveHabits(habits)
+  }, [habits])
+
+  useEffect(() => {
+    if (!token) {
+      setAuthReady(true)
+      return undefined
+    }
+
+    let cancelled = false
+    setAuthReady(false)
+    fetchBootstrap(token)
+      .then((data) => {
+        if (cancelled) return
+        const remotePages = (data.pages || []).map(normalizeRemotePage)
+        const localPages = loadPages()
+        const localHabits = loadHabits()
+        const remoteHabits = data.habits || {}
+        const remoteHasHabits =
+          remoteHabits.bible ||
+          (remoteHabits.books || []).length > 0 ||
+          Object.keys(remoteHabits.checkIns || {}).length > 0
+
+        skipNextPagesSync.current = Boolean(remotePages.length)
+        skipNextHabitsSync.current = remoteHasHabits
+        setPages(remotePages.length ? remotePages : localPages)
+        setHabits({
+          ...(remoteHasHabits ? remoteHabits : localHabits),
+          aiKey: localHabits.aiKey || remoteHabits.aiKey || '',
+        })
+        setUser(data.user)
+        storeAuth(token, data.user)
+        setAuthError('')
+      })
+      .catch((error) => {
+        if (cancelled) return
+        setAuthError(error.message || 'Could not load account data')
+        if (/unauthorized/i.test(error.message || '')) {
+          clearAuth()
+          setToken(null)
+          setUser(null)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAuthReady(true)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [token])
+
+  useEffect(() => {
+    if (!token || !authReady) return undefined
+    if (skipNextPagesSync.current) {
+      skipNextPagesSync.current = false
+      return undefined
+    }
+    clearTimeout(pagesSyncTimer.current)
+    pagesSyncTimer.current = setTimeout(() => {
+      syncPages(token, pages).catch((error) => setAuthError(error.message || 'Page sync failed'))
+    }, 600)
+    return () => clearTimeout(pagesSyncTimer.current)
+  }, [pages, token, authReady])
+
+  useEffect(() => {
+    if (!token || !authReady) return undefined
+    if (skipNextHabitsSync.current) {
+      skipNextHabitsSync.current = false
+      return undefined
+    }
+    clearTimeout(habitsSyncTimer.current)
+    habitsSyncTimer.current = setTimeout(() => {
+      syncHabits(token, habits).catch((error) => setAuthError(error.message || 'Habits sync failed'))
+    }, 600)
+    return () => clearTimeout(habitsSyncTimer.current)
+  }, [habits, token, authReady])
+
   const activePage = useMemo(
     () => pages.find((page) => page.id === pageId) || null,
     [pages, pageId],
   )
+
+  const todoPages = useMemo(
+    () =>
+      pages
+        .map((page) => {
+          const totalCount = (page.todos || []).length
+          const doneCount = (page.todos || []).filter((todo) => todo.done).length
+          const openCount = totalCount - doneCount
+          const percentComplete = totalCount ? Math.round((doneCount / totalCount) * 100) : 0
+          return {
+            ...page,
+            openCount,
+            doneCount,
+            totalCount,
+            percentComplete,
+          }
+        })
+        .filter((page) => page.totalCount > 0 || page.todoDescription),
+    [pages],
+  )
+
+  async function handleCredential(credential, failureMessage) {
+    if (!credential) {
+      setAuthError(failureMessage || 'Google sign-in failed')
+      return
+    }
+    setAuthError('')
+    try {
+      const data = await signInWithGoogle(credential)
+      storeAuth(data.token, data.user)
+      setUser(data.user)
+      setToken(data.token)
+    } catch (error) {
+      setAuthError(error.message || 'Sign-in failed')
+    }
+  }
+
+  function handleSignOut() {
+    clearAuth()
+    setToken(null)
+    setUser(null)
+    setAuthError('')
+    setAuthReady(true)
+  }
 
   function upsertPage(next) {
     setPages((current) => current.map((page) => (page.id === next.id ? next : page)))
@@ -22,7 +178,13 @@ export default function App() {
   function startPage() {
     const page = createPage(`Page ${pages.length + 1}`)
     setPages((current) => [page, ...current])
+    setFocusPadId(null)
     setPageId(page.id)
+  }
+
+  function openPage(id, padId = null) {
+    setFocusPadId(padId)
+    setPageId(id)
   }
 
   function removePage(id) {
@@ -30,7 +192,10 @@ export default function App() {
       const next = current.filter((page) => page.id !== id)
       return next.length ? next : [createPage('First page')]
     })
-    if (pageId === id) setPageId(null)
+    if (pageId === id) {
+      setPageId(null)
+      setFocusPadId(null)
+    }
   }
 
   if (activePage) {
@@ -38,7 +203,11 @@ export default function App() {
       <div className="shell">
         <PageTimeline
           page={activePage}
-          onBack={() => setPageId(null)}
+          focusPadId={focusPadId}
+          onBack={() => {
+            setPageId(null)
+            setFocusPadId(null)
+          }}
           onChange={upsertPage}
         />
       </div>
@@ -53,50 +222,150 @@ export default function App() {
         <p className="sub">
           Each page is a timeline of sketch pads. Ink, doodle, and keep going — typing stays out of the way.
         </p>
+        <AuthBar
+          user={user}
+          authReady={authReady}
+          authError={authError}
+          onCredential={handleCredential}
+          onSignOut={handleSignOut}
+        />
         <button type="button" className="primary" onClick={startPage}>
           New page
         </button>
       </header>
 
-      <section className="page-list" aria-label="Pages">
-        {pages.map((page) => {
-          const preview = [...page.pads].reverse().find((pad) => pad.preview)?.preview
-          return (
-            <button
-              type="button"
-              key={page.id}
-              className="page-card"
-              onClick={() => setPageId(page.id)}
-            >
-              <div className="thumb" style={preview ? { backgroundImage: `url(${preview})` } : undefined} />
-              <div className="copy">
-                <strong>{page.title || 'Untitled'}</strong>
-                <span>
-                  {page.pads.length} pad{page.pads.length === 1 ? '' : 's'} ·{' '}
-                  {new Date(page.updatedAt).toLocaleDateString()}
-                </span>
-              </div>
-              <span
-                className="delete"
-                role="button"
-                tabIndex={0}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  removePage(page.id)
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
+      <div className="home-tabs" role="tablist" aria-label="Home views">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={homeTab === 'pages'}
+          className={homeTab === 'pages' ? 'on' : ''}
+          onClick={() => setHomeTab('pages')}
+        >
+          Pages
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={homeTab === 'todos'}
+          className={homeTab === 'todos' ? 'on' : ''}
+          onClick={() => setHomeTab('todos')}
+        >
+          To-dos
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={homeTab === 'streaks'}
+          className={homeTab === 'streaks' ? 'on' : ''}
+          onClick={() => setHomeTab('streaks')}
+        >
+          Streaks
+        </button>
+      </div>
+
+      {homeTab === 'pages' ? (
+        <section className="page-list" aria-label="Pages">
+          {pages.map((page) => {
+            const preview = [...page.pads].reverse().find((pad) => pad.preview)?.preview
+            const openTodos = (page.todos || []).filter((todo) => !todo.done).length
+            return (
+              <button
+                type="button"
+                key={page.id}
+                className="page-card"
+                onClick={() => openPage(page.id)}
+              >
+                <div className="thumb" style={preview ? { backgroundImage: `url(${preview})` } : undefined} />
+                <div className="copy">
+                  <strong>{page.title || 'Untitled'}</strong>
+                  <span>
+                    {page.pads.length} pad{page.pads.length === 1 ? '' : 's'}
+                    {openTodos ? ` · ${openTodos} open to-do${openTodos === 1 ? '' : 's'}` : ''} ·{' '}
+                    {new Date(page.updatedAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <span
+                  className="delete"
+                  role="button"
+                  tabIndex={0}
+                  onClick={(event) => {
                     event.stopPropagation()
                     removePage(page.id)
-                  }
-                }}
-              >
-                Delete
-              </span>
-            </button>
-          )
-        })}
-      </section>
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.stopPropagation()
+                      removePage(page.id)
+                    }
+                  }}
+                >
+                  Delete
+                </span>
+              </button>
+            )
+          })}
+        </section>
+      ) : null}
+
+      {homeTab === 'todos' ? (
+        <section className="home-todos" aria-label="Todo lists">
+          {todoPages.length === 0 ? (
+            <p className="empty-todos">No to-do lists yet. Open a page and add a few next steps.</p>
+          ) : (
+            todoPages.map((page) => (
+              <article key={page.id} className="home-todo-card">
+                <header className="home-todo-header">
+                  <div>
+                    <h2>{page.title || 'Untitled'}</h2>
+                    {page.todoDescription ? <p>{page.todoDescription}</p> : null}
+                    {page.totalCount ? (
+                      <div className="todo-progress home-todo-progress" aria-label={`${page.percentComplete}% complete`}>
+                        <div className="progress-track" aria-hidden="true">
+                          <span style={{ width: `${page.percentComplete}%` }} />
+                        </div>
+                        <span>
+                          {page.percentComplete}% · {page.doneCount}/{page.totalCount} done
+                        </span>
+                      </div>
+                    ) : null}
+                  </div>
+                  <button type="button" className="primary" onClick={() => openPage(page.id)}>
+                    Open page
+                  </button>
+                </header>
+                <ul className="home-todo-list">
+                  {(page.todos || []).map((todo) => {
+                    const padIndex = page.pads.findIndex((pad) => pad.id === todo.padId)
+                    const pad = padIndex >= 0 ? page.pads[padIndex] : null
+                    return (
+                      <li key={todo.id} className={todo.done ? 'is-done' : ''}>
+                        <span className={`home-todo-mark ${todo.done ? 'on' : ''}`} aria-hidden="true" />
+                        <div>
+                          <strong>{todo.text || 'Untitled to-do'}</strong>
+                          {pad ? (
+                            <button
+                              type="button"
+                              className="ghost home-todo-pad"
+                              onClick={() => openPage(page.id, pad.id)}
+                            >
+                              {padLabel(pad, padIndex)}
+                            </button>
+                          ) : null}
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </article>
+            ))
+          )}
+        </section>
+      ) : null}
+
+      {homeTab === 'streaks' ? (
+        <HabitsHub habits={habits} pages={pages} onChange={setHabits} onOpenPad={openPage} />
+      ) : null}
     </div>
   )
 }

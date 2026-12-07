@@ -1,11 +1,28 @@
 const KEY = 'inkline.pages.v1'
 
+export const DEFAULT_PAD_HEIGHT = 420
+export const MIN_PAD_HEIGHT = 240
+export const MAX_PAD_HEIGHT = 2400
+
 function blankPad() {
   return {
     id: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
+    title: '',
+    description: '',
     strokes: [],
     preview: null,
+    height: DEFAULT_PAD_HEIGHT,
+  }
+}
+
+function blankTodo(text = '') {
+  return {
+    id: crypto.randomUUID(),
+    text,
+    done: false,
+    padId: null,
+    createdAt: new Date().toISOString(),
   }
 }
 
@@ -16,6 +33,36 @@ function blankPage(title = 'Untitled') {
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     pads: [blankPad()],
+    todos: [],
+    todoDescription: '',
+  }
+}
+
+function normalizePad(pad) {
+  return {
+    ...pad,
+    title: pad.title || '',
+    description: pad.description || '',
+    height: pad.height || DEFAULT_PAD_HEIGHT,
+    strokes: Array.isArray(pad.strokes) ? pad.strokes : [],
+  }
+}
+
+function normalizeTodo(todo) {
+  return {
+    ...todo,
+    text: todo.text || '',
+    done: Boolean(todo.done),
+    padId: todo.padId || null,
+  }
+}
+
+function normalizePage(page) {
+  return {
+    ...page,
+    pads: (Array.isArray(page.pads) ? page.pads : [blankPad()]).map(normalizePad),
+    todos: (Array.isArray(page.todos) ? page.todos : []).map(normalizeTodo),
+    todoDescription: page.todoDescription || '',
   }
 }
 
@@ -24,7 +71,8 @@ export function loadPages() {
     const raw = localStorage.getItem(KEY)
     if (!raw) return [blankPage('First page')]
     const pages = JSON.parse(raw)
-    return Array.isArray(pages) && pages.length ? pages : [blankPage('First page')]
+    if (!Array.isArray(pages) || !pages.length) return [blankPage('First page')]
+    return pages.map(normalizePage)
   } catch {
     return [blankPage('First page')]
   }
@@ -40,4 +88,14 @@ export function createPage(title) {
 
 export function createPad() {
   return blankPad()
+}
+
+export function createTodo(text = '') {
+  return blankTodo(text)
+}
+
+export function padLabel(pad, index = 0) {
+  const title = pad?.title?.trim()
+  if (title) return title
+  return `Sketch pad ${index + 1}`
 }
