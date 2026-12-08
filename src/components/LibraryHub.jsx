@@ -15,6 +15,7 @@ import {
   libraryRefLabel,
 } from '../lib/library'
 import { padLabel } from '../lib/storage'
+import BackButton from './BackButton'
 
 export default function LibraryHub({
   pages,
@@ -23,6 +24,8 @@ export default function LibraryHub({
   onPagesChange,
   onOpenSketch,
   initialFocus = null,
+  onBack = null,
+  backLabel = 'Back',
 }) {
   const [section, setSection] = useState(initialFocus?.section || 'bibles')
   const [version, setVersion] = useState(initialFocus?.version || 'WEB')
@@ -138,6 +141,11 @@ export default function LibraryHub({
 
   return (
     <section className="library-hub" aria-label="Library">
+      {onBack ? (
+        <div className="nav-back-bar is-inline">
+          <BackButton onClick={onBack}>{backLabel}</BackButton>
+        </div>
+      ) : null}
       <div className="library-tabs" role="tablist" aria-label="Library sections">
         <button
           type="button"

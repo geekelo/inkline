@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import AuthBar from './components/AuthBar'
+import BackButton from './components/BackButton'
 import ExpensesHub from './components/ExpensesHub'
 import HabitsHub from './components/HabitsHub'
 import InstallAppButton from './components/InstallAppButton'
@@ -28,6 +29,15 @@ import { loadPrayers, normalizePrayers, savePrayers } from './lib/prayers'
 import { scheduleTodoReminders } from './lib/reminders'
 import { createPage, formatReminder, loadPages, padLabel, savePages } from './lib/storage'
 
+const HOME_TAB_LABELS = {
+  pages: 'Pages',
+  todos: 'To-dos',
+  streaks: 'Streaks',
+  library: 'Library',
+  money: 'Money',
+  prayers: 'Prayers',
+}
+
 function normalizeRemotePage(page) {
   return {
     ...page,
@@ -54,6 +64,8 @@ export default function App() {
   const [pageId, setPageId] = useState(null)
   const [focusPadId, setFocusPadId] = useState(null)
   const [homeTab, setHomeTab] = useState('pages')
+  const [returnTab, setReturnTab] = useState('pages')
+  const [libraryReturn, setLibraryReturn] = useState(null)
   const [libraryFocus, setLibraryFocus] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
   const [draggingPageId, setDraggingPageId] = useState(null)
@@ -328,17 +340,30 @@ export default function App() {
   function startPage() {
     const page = createPage(`Page ${pages.length + 1}`)
     setPages((current) => [page, ...current])
+    setReturnTab(homeTab)
+    setLibraryReturn(null)
     setFocusPadId(null)
     setPageId(page.id)
   }
 
   function openPage(id, padId = null) {
+    setReturnTab(homeTab)
+    setLibraryReturn(null)
     setFocusPadId(padId)
     setPageId(id)
   }
 
+  function goBackFromPage() {
+    const tab = returnTab || 'pages'
+    setPageId(null)
+    setFocusPadId(null)
+    setHomeTab(tab)
+  }
+
   function openLibraryContent(ref) {
     if (!ref) return
+    const fromPageId = pageId
+    const fromPadId = focusPadId
     if (ref.kind === 'bible') {
       setLibraryFocus({
         section: 'bibles',
@@ -353,9 +378,23 @@ export default function App() {
         chapterId: ref.chapterId,
       })
     }
+    setLibraryReturn(fromPageId ? { pageId: fromPageId, padId: fromPadId } : null)
     setPageId(null)
     setFocusPadId(null)
     setHomeTab('library')
+  }
+
+  function goBackFromLibrary() {
+    if (!libraryReturn?.pageId) {
+      setLibraryReturn(null)
+      setHomeTab('pages')
+      return
+    }
+    const { pageId: nextPageId, padId } = libraryReturn
+    setLibraryReturn(null)
+    setReturnTab('library')
+    setFocusPadId(padId || null)
+    setPageId(nextPageId)
   }
 
   function requestRemovePage(page) {
@@ -512,10 +551,8 @@ export default function App() {
           page={activePage}
           focusPadId={focusPadId}
           expenses={expenses}
-          onBack={() => {
-            setPageId(null)
-            setFocusPadId(null)
-          }}
+          backLabel={HOME_TAB_LABELS[returnTab] || 'Pages'}
+          onBack={goBackFromPage}
           onChange={upsertPage}
           onOpenLibrary={openLibraryContent}
         />
@@ -550,13 +587,27 @@ export default function App() {
         </div>
       </header>
 
-      <div className="home-tabs" role="tablist" aria-label="Home views">
+      <div className="home-nav">
+        {homeTab !== 'pages' ? (
+          <BackButton
+            onClick={() => {
+              setLibraryReturn(null)
+              setHomeTab('pages')
+            }}
+          >
+            Pages
+          </BackButton>
+        ) : null}
+        <div className="home-tabs" role="tablist" aria-label="Home views">
         <button
           type="button"
           role="tab"
           aria-selected={homeTab === 'pages'}
           className={homeTab === 'pages' ? 'on' : ''}
-          onClick={() => setHomeTab('pages')}
+          onClick={() => {
+            setLibraryReturn(null)
+            setHomeTab('pages')
+          }}
         >
           Pages
         </button>
@@ -605,6 +656,7 @@ export default function App() {
         >
           Prayers
         </button>
+        </div>
       </div>
 
       {homeTab === 'pages' ? (
@@ -810,6 +862,8 @@ export default function App() {
           initialFocus={libraryFocus}
           onPagesChange={setPages}
           onOpenSketch={openPage}
+          onBack={libraryReturn ? goBackFromLibrary : null}
+          backLabel="Page"
         />
       ) : null}
 

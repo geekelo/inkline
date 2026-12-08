@@ -24,11 +24,23 @@ function normalizePrayer(prayer) {
   }
 }
 
+export function sortPrayersPrayingFirst(prayers = []) {
+  const praying = []
+  const rest = []
+  for (const prayer of prayers) {
+    if (prayer?.status === 'praying') praying.push(prayer)
+    else rest.push(prayer)
+  }
+  return [...praying, ...rest]
+}
+
 export function normalizePrayers(raw) {
   const base = blankState()
   if (!raw || typeof raw !== 'object') return base
   return {
-    prayers: (Array.isArray(raw.prayers) ? raw.prayers : []).map(normalizePrayer).filter(Boolean),
+    prayers: sortPrayersPrayingFirst(
+      (Array.isArray(raw.prayers) ? raw.prayers : []).map(normalizePrayer).filter(Boolean),
+    ),
   }
 }
 
@@ -94,7 +106,7 @@ export function addPrayer(state, input) {
   if (!prayer) return state
   return {
     ...state,
-    prayers: [prayer, ...state.prayers],
+    prayers: sortPrayersPrayingFirst([prayer, ...state.prayers]),
   }
 }
 
@@ -127,7 +139,11 @@ export function setPrayerStatus(state, id, status) {
   if (status === 'done' && prayer.status !== 'done') {
     next.timesPrayed = prayer.timesPrayed + 1
   }
-  return updatePrayer(state, id, next)
+  const updated = updatePrayer(state, id, next)
+  return {
+    ...updated,
+    prayers: sortPrayersPrayingFirst(updated.prayers),
+  }
 }
 
 export function bumpPrayerCount(state, id, delta = 1) {
@@ -136,4 +152,37 @@ export function bumpPrayerCount(state, id, delta = 1) {
   return updatePrayer(state, id, {
     timesPrayed: Math.max(0, prayer.timesPrayed + delta),
   })
+}
+
+export function reorderPrayers(state, fromId, toId) {
+  if (!fromId || !toId || fromId === toId) return state
+  const list = [...(state.prayers || [])]
+  const fromIndex = list.findIndex((item) => item.id === fromId)
+  const toIndex = list.findIndex((item) => item.id === toId)
+  if (fromIndex < 0 || toIndex < 0) return state
+  const [item] = list.splice(fromIndex, 1)
+  list.splice(toIndex, 0, item)
+  return {
+    ...state,
+    prayers: sortPrayersPrayingFirst(list),
+  }
+}
+
+export function movePrayer(state, id, direction) {
+  const list = sortPrayersPrayingFirst(state.prayers || [])
+  const index = list.findIndex((item) => item.id === id)
+  const nextIndex = index + direction
+  if (index < 0 || nextIndex < 0 || nextIndex >= list.length) return state
+  const current = list[index]
+  const neighbor = list[nextIndex]
+  // Keep praying items ahead of inactive ones.
+  if (current.status === 'praying' && neighbor.status !== 'praying' && direction > 0) return state
+  if (current.status !== 'praying' && neighbor.status === 'praying' && direction < 0) return state
+  const next = [...list]
+  const [item] = next.splice(index, 1)
+  next.splice(nextIndex, 0, item)
+  return {
+    ...state,
+    prayers: sortPrayersPrayingFirst(next),
+  }
 }

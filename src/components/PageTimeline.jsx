@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import BackButton from './BackButton'
 import SketchPad from './SketchPad'
 import TodoList from './TodoList'
 import { formatMoney, pageMoneyTotals } from '../lib/expenses'
@@ -8,6 +9,7 @@ export default function PageTimeline({
   page,
   onChange,
   onBack,
+  backLabel = 'Pages',
   focusPadId = null,
   onOpenLibrary,
   expenses = null,
@@ -110,10 +112,10 @@ export default function PageTimeline({
 
   return (
     <section className="timeline-view">
+      <div className="nav-back-bar">
+        <BackButton onClick={onBack}>{backLabel}</BackButton>
+      </div>
       <header className="timeline-header">
-        <button type="button" className="ghost back" onClick={onBack}>
-          All pages
-        </button>
         <input
           className="page-title"
           value={page.title}

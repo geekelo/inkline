@@ -285,13 +285,66 @@ button {
   transform: translateY(-1px);
 }
 
+.nav-back-bar {
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0 0 0.85rem;
+  padding: 0.55rem 0;
+  background: linear-gradient(180deg, rgba(16, 21, 27, 0.98), rgba(16, 21, 27, 0.88) 75%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.nav-back-bar.is-inline {
+  position: relative;
+  top: auto;
+  background: transparent;
+  backdrop-filter: none;
+  padding: 0;
+  margin-bottom: 0.35rem;
+}
+
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.35rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.back-btn span:first-child {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.home-nav {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+  padding: 0.45rem 0;
+  background: linear-gradient(180deg, rgba(16, 21, 27, 0.98), rgba(16, 21, 27, 0.88) 80%, transparent);
+  backdrop-filter: blur(10px);
+}
+
 .home-tabs {
   display: inline-flex;
   gap: 0.35rem;
   padding: 0.3rem;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(16, 21, 27, 0.92);
   width: fit-content;
 }
 
@@ -587,17 +640,7 @@ button {
 }
 
 .timeline-header {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  padding: 1rem 0 1.2rem;
-  background: linear-gradient(180deg, rgba(16, 21, 27, 0.96), rgba(16, 21, 27, 0.82) 70%, transparent);
-  backdrop-filter: blur(8px);
-}
-
-.back {
-  margin-bottom: 0.8rem;
-  color: var(--muted);
+  padding: 0.35rem 0 1.2rem;
 }
 
 .page-title {
@@ -2039,11 +2082,13 @@ button {
 
 .prayer-item {
   display: grid;
-  gap: 0.75rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.65rem 0.75rem;
   padding: 0.85rem 0.9rem;
   border: 1px solid var(--line);
   border-radius: 1rem;
   background: rgba(0, 0, 0, 0.12);
+  align-items: start;
 }
 
 .prayer-item.is-praying {
@@ -2054,9 +2099,49 @@ button {
   border-color: rgba(125, 205, 176, 0.45);
 }
 
+.prayer-item.is-dragging {
+  opacity: 0.55;
+}
+
+.prayer-item.is-drop-target {
+  border-color: rgba(47, 143, 153, 0.85);
+  box-shadow: inset 0 0 0 1px rgba(47, 143, 153, 0.35);
+}
+
+.prayer-move {
+  display: grid;
+  gap: 0.18rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0.35rem;
+  place-content: center;
+  border-radius: 0.45rem;
+  cursor: grab;
+  touch-action: none;
+  grid-row: 1 / span 3;
+}
+
+.prayer-move:active {
+  cursor: grabbing;
+}
+
+.prayer-move span {
+  display: block;
+  width: 0.7rem;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(232, 238, 244, 0.55);
+}
+
 .prayer-main {
   display: grid;
   gap: 0.25rem;
+  min-width: 0;
+}
+
+.prayer-status,
+.prayer-actions {
+  grid-column: 2;
 }
 
 .prayer-title {

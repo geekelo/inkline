@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   addPrayer,
   addPrayerPad,
   bumpPrayerCount,
+  movePrayer,
   removePrayer,
+  reorderPrayers,
   setPrayerStatus,
+  sortPrayersPrayingFirst,
   updatePrayer,
 } from '../lib/prayers'
 import { padLabel } from '../lib/storage'
@@ -18,18 +21,25 @@ const STATUS_LABELS = {
 export default function PrayersHub({ prayers, pages = [], onChange, onPagesChange, onOpenPad }) {
   const [title, setTitle] = useState('')
   const [pendingDelete, setPendingDelete] = useState(null)
+  const [draggingId, setDraggingId] = useState(null)
+  const [dragOverId, setDragOverId] = useState(null)
+  const dragRef = useRef(null)
+  const dragOverRef = useRef(null)
 
   const pageLookup = useMemo(() => new Map(pages.map((page) => [page.id, page])), [pages])
+  const schedule = useMemo(
+    () => sortPrayersPrayingFirst(prayers.prayers || []),
+    [prayers],
+  )
 
   const stats = useMemo(() => {
-    const list = prayers.prayers || []
     return {
-      total: list.length,
-      praying: list.filter((item) => item.status === 'praying').length,
-      done: list.filter((item) => item.status === 'done').length,
-      times: list.reduce((sum, item) => sum + (item.timesPrayed || 0), 0),
+      total: schedule.length,
+      praying: schedule.filter((item) => item.status === 'praying').length,
+      done: schedule.filter((item) => item.status === 'done').length,
+      times: schedule.reduce((sum, item) => sum + (item.timesPrayed || 0), 0),
     }
-  }, [prayers])
+  }, [schedule])
 
   function prayerPadLabel(prayer) {
     if (!prayer.pageId || !prayer.padId) return 'No pad'
@@ -81,11 +91,48 @@ export default function PrayersHub({ prayers, pages = [], onChange, onPagesChang
     setPendingDelete(null)
   }
 
+  function beginDrag(event, prayerId) {
+    event.preventDefault()
+    event.stopPropagation()
+    dragRef.current = { id: prayerId }
+    dragOverRef.current = prayerId
+    setDraggingId(prayerId)
+    setDragOverId(prayerId)
+
+    function onMove(moveEvent) {
+      const el = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)
+      const item = el?.closest?.('[data-prayer-id]')
+      if (!item?.dataset.prayerId) return
+      dragOverRef.current = item.dataset.prayerId
+      setDragOverId(item.dataset.prayerId)
+    }
+
+    function onUp() {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      const fromId = dragRef.current?.id
+      const toId = dragOverRef.current
+      dragRef.current = null
+      dragOverRef.current = null
+      setDraggingId(null)
+      setDragOverId(null)
+      if (fromId && toId) onChange(reorderPrayers(prayers, fromId, toId))
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
+
   return (
     <section className="prayers-hub" aria-label="Prayer schedule">
       <header className="prayers-hero">
         <h2>Prayers</h2>
-        <p>Each prayer is its own pad. Mark praying now or done, and track how many times you’ve prayed.</p>
+        <p>
+          Each prayer is its own pad. Praying now stays on top — drag to rearrange within active or
+          inactive.
+        </p>
       </header>
 
       <div className="prayers-overview">
@@ -131,12 +178,29 @@ export default function PrayersHub({ prayers, pages = [], onChange, onPagesChang
       <section className="prayer-panel" aria-label="Prayer list">
         <div className="prayer-panel-head">
           <h3>Schedule</h3>
-          <span>{(prayers.prayers || []).length} prayers</span>
+          <span>{schedule.length} prayers · drag to reorder</span>
         </div>
-        {(prayers.prayers || []).length ? (
+        {schedule.length ? (
           <ul className="prayer-list">
-            {(prayers.prayers || []).map((prayer) => (
-              <li key={prayer.id} className={`prayer-item is-${prayer.status}`}>
+            {schedule.map((prayer, index) => (
+              <li
+                key={prayer.id}
+                data-prayer-id={prayer.id}
+                className={`prayer-item is-${prayer.status} ${
+                  draggingId === prayer.id ? 'is-dragging' : ''
+                } ${dragOverId === prayer.id && draggingId !== prayer.id ? 'is-drop-target' : ''}`}
+              >
+                <button
+                  type="button"
+                  className="prayer-move"
+                  aria-label="Drag to reorder prayer"
+                  title="Drag to reorder"
+                  onPointerDown={(event) => beginDrag(event, prayer.id)}
+                >
+                  <span aria-hidden="true" />
+                  <span aria-hidden="true" />
+                  <span aria-hidden="true" />
+                </button>
                 <div className="prayer-main">
                   <input
                     className="prayer-title"
@@ -162,6 +226,24 @@ export default function PrayersHub({ prayers, pages = [], onChange, onPagesChang
                   ))}
                 </div>
                 <div className="prayer-actions">
+                  <button
+                    type="button"
+                    className="ghost"
+                    aria-label="Move prayer up"
+                    disabled={index === 0}
+                    onClick={() => onChange(movePrayer(prayers, prayer.id, -1))}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost"
+                    aria-label="Move prayer down"
+                    disabled={index === schedule.length - 1}
+                    onClick={() => onChange(movePrayer(prayers, prayer.id, 1))}
+                  >
+                    ↓
+                  </button>
                   <button
                     type="button"
                     className="ghost"
