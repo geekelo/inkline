@@ -366,7 +366,7 @@ button {
 
 .page-card {
   display: grid;
-  grid-template-columns: 104px 1fr auto;
+  grid-template-columns: 104px minmax(0, 1fr) auto;
   gap: 1rem;
   align-items: center;
   width: 100%;
@@ -385,8 +385,11 @@ button {
 }
 
 .thumb {
-  width: 104px;
-  height: 72px;
+  width: 100%;
+  max-width: 104px;
+  aspect-ratio: 104 / 72;
+  height: auto;
+  min-height: 72px;
   border-radius: 0.75rem;
   background:
     linear-gradient(180deg, rgba(16, 21, 27, 0.04), rgba(16, 21, 27, 0.08)),
@@ -399,10 +402,16 @@ button {
 .copy {
   display: grid;
   gap: 0.2rem;
+  min-width: 0;
 }
 
 .copy strong {
   font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.copy span {
+  overflow-wrap: anywhere;
 }
 
 .copy span,
@@ -1635,7 +1644,17 @@ button {
   }
 
   .page-card {
-    grid-template-columns: 84px 1fr;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .thumb {
+    max-width: 72px;
+    min-height: 50px;
+  }
+
+  .copy strong {
+    font-size: 0.98rem;
   }
 
   .delete {
