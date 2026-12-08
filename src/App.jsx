@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import AuthBar from './components/AuthBar'
 import BackButton from './components/BackButton'
 import ExpensesHub from './components/ExpensesHub'
+import ForceSaveButton from './components/ForceSaveButton'
 import HabitsHub from './components/HabitsHub'
 import InstallAppButton from './components/InstallAppButton'
 import LibraryHub from './components/LibraryHub'
@@ -61,6 +62,7 @@ export default function App() {
   const [authReady, setAuthReady] = useState(!stored?.token)
   const [authError, setAuthError] = useState('')
   const [authNotice, setAuthNotice] = useState('')
+  const [saveStatus, setSaveStatus] = useState('idle')
   const [pageId, setPageId] = useState(null)
   const [focusPadId, setFocusPadId] = useState(null)
   const [homeTab, setHomeTab] = useState('pages')
@@ -80,6 +82,7 @@ export default function App() {
   const librarySyncTimer = useRef(null)
   const expensesSyncTimer = useRef(null)
   const prayersSyncTimer = useRef(null)
+  const saveNoticeTimer = useRef(null)
   const pageDragRef = useRef(null)
   const pageDragOverRef = useRef(null)
 
@@ -258,6 +261,41 @@ export default function App() {
         .filter((page) => page.totalCount > 0 || page.todoDescription),
     [pages],
   )
+
+  function clearSyncTimers() {
+    clearTimeout(pagesSyncTimer.current)
+    clearTimeout(habitsSyncTimer.current)
+    clearTimeout(librarySyncTimer.current)
+    clearTimeout(expensesSyncTimer.current)
+    clearTimeout(prayersSyncTimer.current)
+  }
+
+  async function forceSave() {
+    if (!token || !authReady || saveStatus === 'saving') return
+    clearSyncTimers()
+    savePages(pages)
+    saveHabits(habits)
+    saveLibrary(library)
+    saveExpenses(expenses)
+    savePrayers(prayers)
+    setSaveStatus('saving')
+    setAuthError('')
+    try {
+      await Promise.all([
+        syncPages(token, pages),
+        syncHabits(token, habits),
+        syncLibrary(token, library),
+        syncExpenses(token, expenses),
+        syncPrayers(token, prayers),
+      ])
+      setSaveStatus('saved')
+      clearTimeout(saveNoticeTimer.current)
+      saveNoticeTimer.current = setTimeout(() => setSaveStatus('idle'), 2200)
+    } catch (error) {
+      setSaveStatus('error')
+      setAuthError(error.message || 'Save failed')
+    }
+  }
 
   async function applyAuth(data) {
     storeAuth(data.token, data.user)
@@ -555,6 +593,9 @@ export default function App() {
           onBack={goBackFromPage}
           onChange={upsertPage}
           onOpenLibrary={openLibraryContent}
+          saveStatus={saveStatus}
+          onForceSave={forceSave}
+          canForceSave={Boolean(token)}
         />
       </div>
     )
@@ -583,6 +624,9 @@ export default function App() {
           <button type="button" className="primary" onClick={startPage}>
             New page
           </button>
+          {token ? (
+            <ForceSaveButton status={saveStatus} onSave={forceSave} />
+          ) : null}
           <InstallAppButton />
         </div>
       </header>
@@ -597,6 +641,9 @@ export default function App() {
           >
             Pages
           </BackButton>
+        ) : null}
+        {token ? (
+          <ForceSaveButton status={saveStatus} onSave={forceSave} />
         ) : null}
         <div className="home-tabs" role="tablist" aria-label="Home views">
         <button

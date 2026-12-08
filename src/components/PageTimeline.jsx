@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import BackButton from './BackButton'
+import ForceSaveButton from './ForceSaveButton'
 import SketchPad from './SketchPad'
 import TodoList from './TodoList'
 import { formatMoney, pageMoneyTotals } from '../lib/expenses'
@@ -13,6 +14,9 @@ export default function PageTimeline({
   focusPadId = null,
   onOpenLibrary,
   expenses = null,
+  saveStatus = 'idle',
+  onForceSave = null,
+  canForceSave = false,
 }) {
   const money = useMemo(() => pageMoneyTotals(expenses, page.id), [expenses, page.id])
   const endRef = useRef(null)
@@ -114,6 +118,9 @@ export default function PageTimeline({
     <section className="timeline-view">
       <div className="nav-back-bar">
         <BackButton onClick={onBack}>{backLabel}</BackButton>
+        {canForceSave && onForceSave ? (
+          <ForceSaveButton status={saveStatus} onSave={onForceSave} />
+        ) : null}
       </div>
       <header className="timeline-header">
         <input
