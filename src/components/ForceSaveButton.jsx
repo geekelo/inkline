@@ -5,9 +5,12 @@ export default function ForceSaveButton({ status = 'idle', onSave, disabled = fa
   return (
     <button
       type="button"
-      className={`force-save ${status === 'saved' ? 'is-saved' : ''} ${status === 'error' ? 'is-error' : ''}`}
+      className={`force-save ${status === 'saved' ? 'is-saved' : ''} ${
+        status === 'error' ? 'is-error' : ''
+      } ${status === 'saving' ? 'is-saving' : ''}`}
       onClick={onSave}
       disabled={disabled || status === 'saving'}
+      aria-busy={status === 'saving'}
       aria-live="polite"
     >
       {label}

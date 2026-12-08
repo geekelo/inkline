@@ -6,6 +6,7 @@ const API_URL = import.meta.env.DEV
   : (import.meta.env.VITE_API_URL || DEFAULT_API_URL).replace(/\/$/, '')
 const TOKEN_KEY = 'inkline.auth.token'
 const USER_KEY = 'inkline.auth.user'
+const DEFAULT_TIMEOUT_MS = 25000
 
 export function getApiUrl() {
   return API_URL || (import.meta.env.VITE_API_URL || DEFAULT_API_URL).replace(/\/$/, '')
@@ -31,7 +32,9 @@ export function clearAuth() {
   localStorage.removeItem(USER_KEY)
 }
 
-async function request(path, { method = 'GET', token, body } = {}, attempt = 1) {
+async function request(path, { method = 'GET', token, body, timeoutMs = DEFAULT_TIMEOUT_MS } = {}, attempt = 1) {
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
   let response
   try {
     response = await fetch(`${API_URL}${path}`, {
@@ -42,18 +45,24 @@ async function request(path, { method = 'GET', token, body } = {}, attempt = 1) 
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
     })
   } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw new Error('Request timed out. Try Save now again.')
+    }
     // Fly machines can sleep; one retry usually clears a cold-start "Failed to fetch".
     if (attempt < 2) {
       await new Promise((resolve) => setTimeout(resolve, 1200))
-      return request(path, { method, token, body }, attempt + 1)
+      return request(path, { method, token, body, timeoutMs }, attempt + 1)
     }
     throw new Error(
       error?.message === 'Failed to fetch'
         ? 'Cannot reach the API. Check your connection and try again.'
         : error.message || 'Network error',
     )
+  } finally {
+    window.clearTimeout(timer)
   }
 
   const data = await response.json().catch(() => ({}))
@@ -95,7 +104,7 @@ export function resetPassword({ token, password }) {
 }
 
 export function fetchBootstrap(token) {
-  return request('/api/v1/bootstrap', { token })
+  return request('/api/v1/bootstrap', { token, timeoutMs: 35000 })
 }
 
 export function syncPages(token, pages) {
@@ -103,6 +112,7 @@ export function syncPages(token, pages) {
     method: 'PUT',
     token,
     body: { pages },
+    timeoutMs: 45000,
   })
 }
 

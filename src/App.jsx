@@ -280,14 +280,31 @@ export default function App() {
     savePrayers(prayers)
     setSaveStatus('saving')
     setAuthError('')
+
+    const jobs = [
+      ['Pages', syncPages(token, pages)],
+      ['Streaks', syncHabits(token, habits)],
+      ['Library', syncLibrary(token, library)],
+      ['Money', syncExpenses(token, expenses)],
+      ['Prayers', syncPrayers(token, prayers)],
+    ]
+
     try {
-      await Promise.all([
-        syncPages(token, pages),
-        syncHabits(token, habits),
-        syncLibrary(token, library),
-        syncExpenses(token, expenses),
-        syncPrayers(token, prayers),
-      ])
+      const results = await Promise.allSettled(jobs.map(([, promise]) => promise))
+      const failures = results
+        .map((result, index) =>
+          result.status === 'rejected'
+            ? `${jobs[index][0]}: ${result.reason?.message || 'failed'}`
+            : null,
+        )
+        .filter(Boolean)
+
+      if (failures.length) {
+        setSaveStatus('error')
+        setAuthError(failures.join(' · '))
+        return
+      }
+
       setSaveStatus('saved')
       clearTimeout(saveNoticeTimer.current)
       saveNoticeTimer.current = setTimeout(() => setSaveStatus('idle'), 2200)
