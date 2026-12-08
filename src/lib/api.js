@@ -125,6 +125,14 @@ export function syncPage(token, page) {
   })
 }
 
+export function fetchPage(token, pageId) {
+  return request(`/api/v1/pages/${encodeURIComponent(pageId)}`, {
+    method: 'GET',
+    token,
+    timeoutMs: 30000,
+  })
+}
+
 export function syncPad(token, pageId, pad) {
   return request(
     `/api/v1/pages/${encodeURIComponent(pageId)}/pads/${encodeURIComponent(pad.id)}`,
@@ -132,6 +140,17 @@ export function syncPad(token, pageId, pad) {
       method: 'PUT',
       token,
       body: { pad },
+      timeoutMs: 30000,
+    },
+  )
+}
+
+export function fetchPad(token, pageId, padId) {
+  return request(
+    `/api/v1/pages/${encodeURIComponent(pageId)}/pads/${encodeURIComponent(padId)}`,
+    {
+      method: 'GET',
+      token,
       timeoutMs: 30000,
     },
   )

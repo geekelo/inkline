@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import BackButton from './BackButton'
-import ForceSaveButton from './ForceSaveButton'
 import SketchPad from './SketchPad'
+import SyncActionButton from './SyncActionButton'
 import TodoList from './TodoList'
 import { formatMoney, pageMoneyTotals } from '../lib/expenses'
 import { createPad } from '../lib/storage'
@@ -14,11 +14,15 @@ export default function PageTimeline({
   focusPadId = null,
   onOpenLibrary,
   expenses = null,
-  canSave = false,
+  canSync = false,
   pageSaveStatus = 'idle',
+  pageRefreshStatus = 'idle',
   onSavePage = null,
+  onRefreshPage = null,
   padSaveStatuses = {},
+  padRefreshStatuses = {},
   onSavePad = null,
+  onRefreshPad = null,
 }) {
   const money = useMemo(() => pageMoneyTotals(expenses, page.id), [expenses, page.id])
   const endRef = useRef(null)
@@ -120,8 +124,25 @@ export default function PageTimeline({
     <section className="timeline-view">
       <div className="nav-back-bar">
         <BackButton onClick={onBack}>{backLabel}</BackButton>
-        {canSave && onSavePage ? (
-          <ForceSaveButton idleLabel="Save page" status={pageSaveStatus} onSave={onSavePage} />
+        {canSync ? (
+          <div className="sync-action-group">
+            {onSavePage ? (
+              <SyncActionButton
+                kind="save"
+                idleLabel="Save page"
+                status={pageSaveStatus}
+                onClick={onSavePage}
+              />
+            ) : null}
+            {onRefreshPage ? (
+              <SyncActionButton
+                kind="refresh"
+                idleLabel="Refresh page"
+                status={pageRefreshStatus}
+                onClick={onRefreshPage}
+              />
+            ) : null}
+          </div>
         ) : null}
       </div>
       <header className="timeline-header">
@@ -170,9 +191,11 @@ export default function PageTimeline({
               onChange={updatePad}
               onMovePointerDown={(event) => beginPadDrag(event, pad.id)}
               onOpenLibrary={onOpenLibrary}
-              canSave={canSave}
+              canSync={canSync}
               saveStatus={padSaveStatuses[pad.id] || 'idle'}
+              refreshStatus={padRefreshStatuses[pad.id] || 'idle'}
               onSave={() => onSavePad?.(pad)}
+              onRefresh={() => onRefreshPad?.(pad)}
             />
           </div>
         ))}

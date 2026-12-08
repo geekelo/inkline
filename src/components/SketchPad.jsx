@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { libraryRefLabel } from '../lib/library'
 import { DEFAULT_PAD_HEIGHT, MAX_PAD_HEIGHT, MIN_PAD_HEIGHT } from '../lib/storage'
-import ForceSaveButton from './ForceSaveButton'
+import SyncActionButton from './SyncActionButton'
 
 const COLORS = [
   { id: 'ink', value: '#1a1f26', label: 'Ink' },
@@ -174,9 +174,11 @@ export default function SketchPad({
   active,
   onMovePointerDown,
   onOpenLibrary,
-  canSave = false,
+  canSync = false,
   saveStatus = 'idle',
+  refreshStatus = 'idle',
   onSave = null,
+  onRefresh = null,
 }) {
   const canvasRef = useRef(null)
   const surfaceRef = useRef(null)
@@ -673,13 +675,27 @@ export default function SketchPad({
             </time>
           </div>
         </div>
-        {canSave && onSave ? (
-          <ForceSaveButton
-            className="force-save-compact"
-            idleLabel="Save pad"
-            status={saveStatus}
-            onSave={onSave}
-          />
+        {canSync ? (
+          <div className="sync-action-group pad-sync-actions">
+            {onSave ? (
+              <SyncActionButton
+                kind="save"
+                className="sync-action-compact"
+                idleLabel="Save pad"
+                status={saveStatus}
+                onClick={onSave}
+              />
+            ) : null}
+            {onRefresh ? (
+              <SyncActionButton
+                kind="refresh"
+                className="sync-action-compact"
+                idleLabel="Refresh pad"
+                status={refreshStatus}
+                onClick={onRefresh}
+              />
+            ) : null}
+          </div>
         ) : null}
       </header>
 

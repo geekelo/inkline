@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import AuthBar from './components/AuthBar'
 import BackButton from './components/BackButton'
 import ExpensesHub from './components/ExpensesHub'
-import ForceSaveButton from './components/ForceSaveButton'
 import HabitsHub from './components/HabitsHub'
+import SyncActionButton from './components/SyncActionButton'
 import InstallAppButton from './components/InstallAppButton'
 import LibraryHub from './components/LibraryHub'
 import PageTimeline from './components/PageTimeline'
@@ -20,6 +20,8 @@ import {
   syncExpenses,
   syncHabits,
   syncLibrary,
+  fetchPad,
+  fetchPage,
   syncPad,
   syncPage,
   syncPages,
@@ -66,6 +68,8 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState('')
   const [pageSaveStatuses, setPageSaveStatuses] = useState({})
   const [padSaveStatuses, setPadSaveStatuses] = useState({})
+  const [pageRefreshStatuses, setPageRefreshStatuses] = useState({})
+  const [padRefreshStatuses, setPadRefreshStatuses] = useState({})
   const [pageId, setPageId] = useState(null)
   const [focusPadId, setFocusPadId] = useState(null)
   const [homeTab, setHomeTab] = useState('pages')
@@ -267,7 +271,7 @@ export default function App() {
 
   function setTimedStatus(setter, id, value) {
     setter((current) => ({ ...current, [id]: value }))
-    if (value === 'saved') {
+    if (value === 'saved' || value === 'refreshed') {
       clearTimeout(saveNoticeTimer.current)
       saveNoticeTimer.current = setTimeout(() => {
         setter((current) => ({ ...current, [id]: 'idle' }))
@@ -314,6 +318,59 @@ export default function App() {
     } catch (error) {
       setTimedStatus(setPadSaveStatuses, pad.id, 'error')
       setAuthError(error.message || 'Pad save failed')
+    }
+  }
+
+  async function refreshPageNow(page) {
+    if (!token || !authReady || !page?.id) return
+    if (pageRefreshStatuses[page.id] === 'refreshing') return
+    setTimedStatus(setPageRefreshStatuses, page.id, 'refreshing')
+    setAuthError('')
+    try {
+      const data = await fetchPage(token, page.id)
+      const remote = normalizeRemotePage(data.page || data)
+      setPages((current) => {
+        const exists = current.some((item) => item.id === remote.id)
+        const next = exists
+          ? current.map((item) => (item.id === remote.id ? remote : item))
+          : [remote, ...current]
+        savePages(next)
+        return next
+      })
+      skipNextPagesSync.current = true
+      setTimedStatus(setPageRefreshStatuses, page.id, 'refreshed')
+    } catch (error) {
+      setTimedStatus(setPageRefreshStatuses, page.id, 'error')
+      setAuthError(error.message || 'Page refresh failed')
+    }
+  }
+
+  async function refreshPadNow(page, pad) {
+    if (!token || !authReady || !page?.id || !pad?.id) return
+    if (padRefreshStatuses[pad.id] === 'refreshing') return
+    setTimedStatus(setPadRefreshStatuses, pad.id, 'refreshing')
+    setAuthError('')
+    try {
+      const data = await fetchPad(token, page.id, pad.id)
+      const remotePad = data.pad
+      if (!remotePad?.id) throw new Error('Pad missing from server')
+      setPages((current) => {
+        const next = current.map((item) => {
+          if (item.id !== page.id) return item
+          const pads = Array.isArray(item.pads) ? [...item.pads] : []
+          const index = pads.findIndex((entry) => entry.id === remotePad.id)
+          if (index >= 0) pads[index] = remotePad
+          else pads.push(remotePad)
+          return { ...item, pads, updatedAt: new Date().toISOString() }
+        })
+        savePages(next)
+        return next
+      })
+      skipNextPagesSync.current = true
+      setTimedStatus(setPadRefreshStatuses, pad.id, 'refreshed')
+    } catch (error) {
+      setTimedStatus(setPadRefreshStatuses, pad.id, 'error')
+      setAuthError(error.message || 'Pad refresh failed')
     }
   }
 
@@ -613,11 +670,15 @@ export default function App() {
           onBack={goBackFromPage}
           onChange={upsertPage}
           onOpenLibrary={openLibraryContent}
-          canSave={Boolean(token)}
+          canSync={Boolean(token)}
           pageSaveStatus={pageSaveStatuses[activePage.id] || 'idle'}
+          pageRefreshStatus={pageRefreshStatuses[activePage.id] || 'idle'}
           onSavePage={() => savePageNow(activePage)}
+          onRefreshPage={() => refreshPageNow(activePage)}
           padSaveStatuses={padSaveStatuses}
+          padRefreshStatuses={padRefreshStatuses}
           onSavePad={(pad) => savePadNow(activePage, pad)}
+          onRefreshPad={(pad) => refreshPadNow(activePage, pad)}
         />
       </div>
     )
@@ -764,12 +825,22 @@ export default function App() {
                 </button>
                 <div className="page-card-actions">
                   {token ? (
-                    <ForceSaveButton
-                      className="force-save-compact"
-                      idleLabel="Save page"
-                      status={pageSaveStatuses[page.id] || 'idle'}
-                      onSave={() => savePageNow(page)}
-                    />
+                    <>
+                      <SyncActionButton
+                        kind="save"
+                        className="sync-action-compact"
+                        idleLabel="Save page"
+                        status={pageSaveStatuses[page.id] || 'idle'}
+                        onClick={() => savePageNow(page)}
+                      />
+                      <SyncActionButton
+                        kind="refresh"
+                        className="sync-action-compact"
+                        idleLabel="Refresh"
+                        status={pageRefreshStatuses[page.id] || 'idle'}
+                        onClick={() => refreshPageNow(page)}
+                      />
+                    </>
                   ) : null}
                   <button
                     type="button"

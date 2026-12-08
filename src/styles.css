@@ -73,37 +73,55 @@ button {
 }
 
 .install-app,
-.force-save {
+.sync-action {
   min-height: 2.5rem;
   padding: 0.45rem 0.95rem;
   border-radius: 999px;
   border: 1px solid var(--line);
 }
 
-.force-save {
-  background: rgba(47, 143, 153, 0.16);
+.sync-action {
   color: var(--ink);
   font-weight: 600;
 }
 
-.force-save:disabled {
+.sync-action.is-save {
+  background: rgba(47, 143, 153, 0.16);
+}
+
+.sync-action.is-refresh {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sync-action:disabled {
   opacity: 0.7;
 }
 
-.force-save.is-saved {
+.sync-action.is-done {
   border-color: rgba(125, 205, 176, 0.55);
   background: rgba(125, 205, 176, 0.2);
 }
 
-.force-save.is-error {
+.sync-action.is-error {
   border-color: rgba(232, 120, 104, 0.55);
   background: rgba(232, 120, 104, 0.16);
 }
 
-.force-save-compact {
+.sync-action-compact {
   min-height: 2rem;
   padding: 0.3rem 0.75rem;
   font-size: 0.85rem;
+}
+
+.sync-action-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.pad-sync-actions {
+  margin-left: auto;
 }
 
 .install-hint {
