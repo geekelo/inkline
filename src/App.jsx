@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import AuthBar from './components/AuthBar'
+import ExpensesHub from './components/ExpensesHub'
 import HabitsHub from './components/HabitsHub'
+import InstallAppButton from './components/InstallAppButton'
 import LibraryHub from './components/LibraryHub'
 import PageTimeline from './components/PageTimeline'
 import {
@@ -12,10 +14,12 @@ import {
   signIn,
   signUp,
   storeAuth,
+  syncExpenses,
   syncHabits,
   syncLibrary,
   syncPages,
 } from './lib/api'
+import { formatMoney, loadExpenses, normalizeExpenses, pageMoneyTotals, saveExpenses } from './lib/expenses'
 import { loadHabits, saveHabits } from './lib/habits'
 import { loadLibrary, saveLibrary } from './lib/library'
 import { createPage, loadPages, padLabel, savePages } from './lib/storage'
@@ -34,6 +38,7 @@ export default function App() {
   const [pages, setPages] = useState(() => loadPages())
   const [habits, setHabits] = useState(() => loadHabits())
   const [library, setLibrary] = useState(() => loadLibrary())
+  const [expenses, setExpenses] = useState(() => loadExpenses())
   const [user, setUser] = useState(stored?.user || null)
   const [token, setToken] = useState(stored?.token || null)
   const [authReady, setAuthReady] = useState(!stored?.token)
@@ -49,9 +54,11 @@ export default function App() {
   const skipNextPagesSync = useRef(false)
   const skipNextHabitsSync = useRef(false)
   const skipNextLibrarySync = useRef(false)
+  const skipNextExpensesSync = useRef(false)
   const pagesSyncTimer = useRef(null)
   const habitsSyncTimer = useRef(null)
   const librarySyncTimer = useRef(null)
+  const expensesSyncTimer = useRef(null)
   const pageDragRef = useRef(null)
   const pageDragOverRef = useRef(null)
 
@@ -68,6 +75,10 @@ export default function App() {
   }, [library])
 
   useEffect(() => {
+    saveExpenses(expenses)
+  }, [expenses])
+
+  useEffect(() => {
     if (!token) {
       setAuthReady(true)
       return undefined
@@ -82,23 +93,28 @@ export default function App() {
         const localPages = loadPages()
         const localHabits = loadHabits()
         const localLibrary = loadLibrary()
+        const localExpenses = loadExpenses()
         const remoteHabits = data.habits || {}
         const remoteLibrary = data.library || {}
+        const remoteExpenses = normalizeExpenses(data.expenses || {})
         const remoteHasHabits =
           remoteHabits.bible ||
           (remoteHabits.books || []).length > 0 ||
           Object.keys(remoteHabits.checkIns || {}).length > 0
         const remoteHasLibrary = Array.isArray(remoteLibrary.ebooks) && remoteLibrary.ebooks.length > 0
+        const remoteHasExpenses = (remoteExpenses.entries || []).length > 0
 
         skipNextPagesSync.current = Boolean(remotePages.length)
         skipNextHabitsSync.current = remoteHasHabits
         skipNextLibrarySync.current = remoteHasLibrary
+        skipNextExpensesSync.current = remoteHasExpenses
         setPages(remotePages.length ? remotePages : localPages)
         setHabits({
           ...(remoteHasHabits ? remoteHabits : localHabits),
           aiKey: localHabits.aiKey || remoteHabits.aiKey || '',
         })
         setLibrary(remoteHasLibrary ? remoteLibrary : localLibrary)
+        setExpenses(remoteHasExpenses ? remoteExpenses : localExpenses)
         setUser(data.user)
         storeAuth(token, data.user)
         setAuthError('')
@@ -159,6 +175,19 @@ export default function App() {
     }, 600)
     return () => clearTimeout(librarySyncTimer.current)
   }, [library, token, authReady])
+
+  useEffect(() => {
+    if (!token || !authReady) return undefined
+    if (skipNextExpensesSync.current) {
+      skipNextExpensesSync.current = false
+      return undefined
+    }
+    clearTimeout(expensesSyncTimer.current)
+    expensesSyncTimer.current = setTimeout(() => {
+      syncExpenses(token, expenses).catch((error) => setAuthError(error.message || 'Expenses sync failed'))
+    }, 600)
+    return () => clearTimeout(expensesSyncTimer.current)
+  }, [expenses, token, authReady])
 
   const activePage = useMemo(
     () => pages.find((page) => page.id === pageId) || null,
@@ -250,6 +279,7 @@ export default function App() {
     setPages([createPage('First page')])
     setHabits(loadHabits())
     setLibrary(loadLibrary())
+    setExpenses(loadExpenses())
     setAuthError('')
     setAuthNotice('')
     setAuthReady(true)
@@ -447,6 +477,7 @@ export default function App() {
         <PageTimeline
           page={activePage}
           focusPadId={focusPadId}
+          expenses={expenses}
           onBack={() => {
             setPageId(null)
             setFocusPadId(null)
@@ -477,9 +508,12 @@ export default function App() {
           onResetPassword={handleResetPassword}
           onSignOut={handleSignOut}
         />
-        <button type="button" className="primary" onClick={startPage}>
-          New page
-        </button>
+        <div className="hero-actions">
+          <button type="button" className="primary" onClick={startPage}>
+            New page
+          </button>
+          <InstallAppButton />
+        </div>
       </header>
 
       <div className="home-tabs" role="tablist" aria-label="Home views">
@@ -519,6 +553,15 @@ export default function App() {
         >
           Library
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={homeTab === 'money'}
+          className={homeTab === 'money' ? 'on' : ''}
+          onClick={() => setHomeTab('money')}
+        >
+          Money
+        </button>
       </div>
 
       {homeTab === 'pages' ? (
@@ -526,6 +569,7 @@ export default function App() {
           {pages.map((page, index) => {
             const preview = [...page.pads].reverse().find((pad) => pad.preview)?.preview
             const openTodos = (page.todos || []).filter((todo) => !todo.done).length
+            const money = pageMoneyTotals(expenses, page.id)
             return (
               <article
                 key={page.id}
@@ -553,6 +597,10 @@ export default function App() {
                       {page.pads.length} pad{page.pads.length === 1 ? '' : 's'}
                       {openTodos ? ` · ${openTodos} open to-do${openTodos === 1 ? '' : 's'}` : ''} ·{' '}
                       {new Date(page.updatedAt).toLocaleDateString()}
+                    </span>
+                    <span className="page-money-line">
+                      In {formatMoney(money.inflow, money.currency)} · Out{' '}
+                      {formatMoney(money.outflow, money.currency)}
                     </span>
                   </div>
                 </button>
@@ -709,6 +757,10 @@ export default function App() {
           onPagesChange={setPages}
           onOpenSketch={openPage}
         />
+      ) : null}
+
+      {homeTab === 'money' ? (
+        <ExpensesHub expenses={expenses} pages={pages} onChange={setExpenses} />
       ) : null}
 
       {pendingDelete ? (

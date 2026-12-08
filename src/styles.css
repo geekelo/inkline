@@ -65,6 +65,33 @@ button {
   animation: rise 700ms ease both;
 }
 
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.install-app {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+
+.install-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  max-width: 16rem;
+  line-height: 1.35;
+}
+
+.install-hint strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .brand {
   margin: 0;
   font-family: 'Fraunces', serif;
@@ -1900,11 +1927,240 @@ button {
   .coach-form,
   .library-layout,
   .library-timeline-item,
-  .library-reader-header {
+  .library-reader-header,
+  .expenses-overview,
+  .expenses-grid,
+  .budget-form,
+  .expense-form {
     grid-template-columns: 1fr;
   }
 
   .library-reader-header {
     display: grid;
   }
+}
+
+.expenses-hub {
+  display: grid;
+  gap: 1.25rem;
+  animation: rise 700ms ease both;
+}
+
+.expenses-hero h2 {
+  margin: 0;
+  font-family: 'Fraunces', serif;
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  font-weight: 500;
+}
+
+.expenses-hero p {
+  margin: 0.45rem 0 0;
+  color: var(--muted);
+  max-width: 36rem;
+  line-height: 1.5;
+}
+
+.expenses-overview,
+.expenses-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.expenses-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.expense-stat,
+.expense-panel {
+  padding: 1rem 1.05rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 1.15rem;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.expense-stat {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.expense-stat span,
+.expense-panel-head span,
+.budget-meter em,
+.expense-empty,
+.expense-breakdown span,
+.expense-ledger span,
+.expense-ledger time {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.expense-stat strong {
+  font-family: 'Fraunces', serif;
+  font-size: 1.55rem;
+  font-weight: 500;
+}
+
+.expense-stat em,
+.expense-breakdown .up,
+.expense-stat .up {
+  color: #7dcdb0;
+  font-style: normal;
+  font-size: 0.86rem;
+}
+
+.expense-stat .down,
+.expense-breakdown .down {
+  color: #f0a39b;
+  font-style: normal;
+  font-size: 0.86rem;
+}
+
+.expense-panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: baseline;
+  margin-bottom: 0.85rem;
+}
+
+.expense-panel-head h3 {
+  margin: 0;
+  font-family: 'Fraunces', serif;
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.expense-breakdown,
+.expense-ledger {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.expense-breakdown li,
+.expense-ledger li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.85rem;
+  align-items: start;
+}
+
+.expense-breakdown li div,
+.expense-ledger li div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.expense-breakdown em,
+.expense-ledger strong {
+  font-style: normal;
+  font-weight: 600;
+}
+
+.expense-ledger li.inflow strong {
+  color: #7dcdb0;
+}
+
+.expense-ledger li.outflow strong {
+  color: #f0a39b;
+}
+
+.expense-ledger-meta {
+  display: grid;
+  justify-items: end;
+  gap: 0.25rem;
+}
+
+.budget-meters {
+  display: grid;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.budget-meter {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.budget-meter-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.budget-meter.is-over .progress-track span {
+  background: var(--coral);
+}
+
+.budget-form,
+.expense-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem;
+  align-items: end;
+}
+
+.budget-form label,
+.expense-form label {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.budget-form input,
+.expense-form input,
+.expense-form select {
+  width: 100%;
+  min-height: 2.45rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.18);
+  color: inherit;
+}
+
+.expense-form .pad-mode-switch,
+.expense-note {
+  grid-column: 1 / -1;
+}
+
+.page-money-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+  margin-top: 0.65rem;
+  font-size: 0.9rem;
+}
+
+.page-money-summary .in,
+.page-money-line {
+  color: #7dcdb0;
+}
+
+.page-money-summary .out {
+  color: #f0a39b;
+}
+
+.page-money-summary .net,
+.copy .page-money-line {
+  color: var(--muted);
+}
+
+.copy .page-money-line {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.86rem;
+}
+
+.copy .page-money-line {
+  color: var(--muted);
+}
+
+.expense-empty {
+  margin: 0;
 }

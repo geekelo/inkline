@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import SketchPad from './SketchPad'
 import TodoList from './TodoList'
+import { formatMoney, pageMoneyTotals } from '../lib/expenses'
 import { createPad } from '../lib/storage'
 
-export default function PageTimeline({ page, onChange, onBack, focusPadId = null, onOpenLibrary }) {
+export default function PageTimeline({
+  page,
+  onChange,
+  onBack,
+  focusPadId = null,
+  onOpenLibrary,
+  expenses = null,
+}) {
+  const money = useMemo(() => pageMoneyTotals(expenses, page.id), [expenses, page.id])
   const endRef = useRef(null)
   const dragRef = useRef(null)
   const dragOverRef = useRef(null)
@@ -112,6 +121,15 @@ export default function PageTimeline({ page, onChange, onBack, focusPadId = null
           aria-label="Page title"
         />
         <p className="lede">A timeline of ink. Draw, type, rearrange, and keep going.</p>
+        <div className="page-money-summary" aria-label="Page money totals">
+          <span className="in">
+            In {formatMoney(money.inflow, money.currency)}
+          </span>
+          <span className="out">
+            Out {formatMoney(money.outflow, money.currency)}
+          </span>
+          <span className="net">Net {formatMoney(money.net, money.currency)}</span>
+        </div>
       </header>
 
       <TodoList

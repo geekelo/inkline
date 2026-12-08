@@ -14,6 +14,8 @@ export default defineConfig(({ mode }) => {
           target: apiTarget,
           changeOrigin: true,
           secure: true,
+          timeout: 60_000,
+          proxyTimeout: 60_000,
         },
       },
     },

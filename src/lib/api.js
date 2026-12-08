@@ -121,3 +121,11 @@ export function syncLibrary(token, library) {
     body: { library },
   })
 }
+
+export function syncExpenses(token, expenses) {
+  return request('/api/v1/expenses', {
+    method: 'PUT',
+    token,
+    body: { expenses },
+  })
+}
