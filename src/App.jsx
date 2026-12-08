@@ -285,6 +285,10 @@ export default function App() {
     }
   }
 
+  function isMissingRouteError(error) {
+    return /not found|failed \(404\)/i.test(error?.message || '')
+  }
+
   async function savePageNow(page) {
     if (!token || !authReady || !page?.id) return
     if (pageSaveStatuses[page.id] === 'saving') return
@@ -295,7 +299,13 @@ export default function App() {
     setTimedStatus(setPageSaveStatuses, page.id, 'saving')
     setAuthError('')
     try {
-      await syncPage(token, latest)
+      try {
+        await syncPage(token, latest)
+      } catch (error) {
+        // Older API builds lack single-page routes; fall back to full pages sync.
+        if (!isMissingRouteError(error)) throw error
+        await syncPages(token, pages)
+      }
       setTimedStatus(setPageSaveStatuses, page.id, 'saved')
     } catch (error) {
       setTimedStatus(setPageSaveStatuses, page.id, 'error')
@@ -316,9 +326,13 @@ export default function App() {
       try {
         await syncPad(token, latestPage.id, latestPad)
       } catch (error) {
-        // First save for a local-only page: create/update the whole page once.
-        if (!/not found/i.test(error.message || '')) throw error
-        await syncPage(token, latestPage)
+        if (!isMissingRouteError(error)) throw error
+        try {
+          await syncPage(token, latestPage)
+        } catch (pageError) {
+          if (!isMissingRouteError(pageError)) throw pageError
+          await syncPages(token, pages)
+        }
       }
       setTimedStatus(setPadSaveStatuses, pad.id, 'saved')
     } catch (error) {
@@ -333,8 +347,17 @@ export default function App() {
     setTimedStatus(setPageRefreshStatuses, page.id, 'refreshing')
     setAuthError('')
     try {
-      const data = await fetchPage(token, page.id)
-      const remote = normalizeRemotePage(data.page || data)
+      let remote
+      try {
+        const data = await fetchPage(token, page.id)
+        remote = normalizeRemotePage(data.page || data)
+      } catch (error) {
+        if (!isMissingRouteError(error)) throw error
+        const data = await fetchBootstrap(token)
+        const match = (data.pages || []).find((item) => item.id === page.id)
+        if (!match) throw new Error('Page not found on server')
+        remote = normalizeRemotePage(match)
+      }
       skipNextPagesSync.current = true
       setPages((current) => {
         const exists = current.some((item) => item.id === remote.id)
@@ -355,18 +378,29 @@ export default function App() {
     setTimedStatus(setPadRefreshStatuses, pad.id, 'refreshing')
     setAuthError('')
     try {
-      const data = await fetchPad(token, page.id, pad.id)
-      const remotePad = normalizePad(data.pad)
+      let remotePad
+      try {
+        const data = await fetchPad(token, page.id, pad.id)
+        remotePad = normalizePad(data.pad)
+      } catch (error) {
+        if (!isMissingRouteError(error)) throw error
+        const data = await fetchPage(token, page.id).catch(async (pageError) => {
+          if (!isMissingRouteError(pageError)) throw pageError
+          return fetchBootstrap(token)
+        })
+        const remotePage = normalizeRemotePage(data.page || (data.pages || []).find((item) => item.id === page.id))
+        remotePad = normalizePad((remotePage.pads || []).find((item) => item.id === pad.id))
+      }
       if (!remotePad?.id) throw new Error('Pad missing from server')
       skipNextPagesSync.current = true
       setPages((current) =>
         current.map((item) => {
           if (item.id !== page.id) return item
-          const pads = Array.isArray(item.pads) ? [...item.pads] : []
-          const index = pads.findIndex((entry) => entry.id === remotePad.id)
-          if (index >= 0) pads[index] = remotePad
-          else pads.push(remotePad)
-          return normalizePage({ ...item, pads, updatedAt: new Date().toISOString() })
+          const nextPads = Array.isArray(item.pads) ? [...item.pads] : []
+          const index = nextPads.findIndex((entry) => entry.id === remotePad.id)
+          if (index >= 0) nextPads[index] = remotePad
+          else nextPads.push(remotePad)
+          return normalizePage({ ...item, pads: nextPads, updatedAt: new Date().toISOString() })
         }),
       )
       setTimedStatus(setPadRefreshStatuses, pad.id, 'refreshed')
