@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { createTodo, padLabel } from '../lib/storage'
 
 export default function TodoList({
@@ -10,6 +10,10 @@ export default function TodoList({
   onOpenPad,
 }) {
   const [pendingDelete, setPendingDelete] = useState(null)
+  const [draggingId, setDraggingId] = useState(null)
+  const [dragOverId, setDragOverId] = useState(null)
+  const dragRef = useRef(null)
+  const dragOverRef = useRef(null)
 
   function update(next) {
     onChange(next)
@@ -64,6 +68,51 @@ export default function TodoList({
     update(next)
   }
 
+  function reorder(fromId, toId) {
+    if (!fromId || !toId || fromId === toId) return
+    const fromIndex = todos.findIndex((todo) => todo.id === fromId)
+    const toIndex = todos.findIndex((todo) => todo.id === toId)
+    if (fromIndex < 0 || toIndex < 0) return
+    const next = [...todos]
+    const [item] = next.splice(fromIndex, 1)
+    next.splice(toIndex, 0, item)
+    update(next)
+  }
+
+  function beginDrag(event, todoId) {
+    event.preventDefault()
+    event.stopPropagation()
+    dragRef.current = { id: todoId }
+    dragOverRef.current = todoId
+    setDraggingId(todoId)
+    setDragOverId(todoId)
+
+    function onMove(moveEvent) {
+      const el = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)
+      const item = el?.closest?.('[data-todo-id]')
+      if (!item?.dataset.todoId) return
+      dragOverRef.current = item.dataset.todoId
+      setDragOverId(item.dataset.todoId)
+    }
+
+    function onUp() {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      const fromId = dragRef.current?.id
+      const toId = dragOverRef.current
+      dragRef.current = null
+      dragOverRef.current = null
+      setDraggingId(null)
+      setDragOverId(null)
+      reorder(fromId, toId)
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
+
   const remaining = todos.filter((todo) => !todo.done).length
   const doneCount = todos.length - remaining
   const percentComplete = todos.length ? Math.round((doneCount / todos.length) * 100) : 0
@@ -74,8 +123,8 @@ export default function TodoList({
         <h2>To-dos</h2>
         <span>
           {todos.length
-            ? `${percentComplete}% complete · ${remaining} open`
-            : 'Capture next steps'}
+            ? `${percentComplete}% complete · ${remaining} open · top is highest priority`
+            : 'Capture next steps · drag to set priority'}
         </span>
       </div>
 
@@ -104,7 +153,24 @@ export default function TodoList({
           const linkedPad = pads.find((pad) => pad.id === todo.padId)
           const linkedIndex = pads.findIndex((pad) => pad.id === todo.padId)
           return (
-            <li key={todo.id} className={`todo-item ${todo.done ? 'is-done' : ''}`}>
+            <li
+              key={todo.id}
+              data-todo-id={todo.id}
+              className={`todo-item ${todo.done ? 'is-done' : ''} ${
+                draggingId === todo.id ? 'is-dragging' : ''
+              } ${dragOverId === todo.id && draggingId !== todo.id ? 'is-drop-target' : ''}`}
+            >
+              <button
+                type="button"
+                className="todo-move"
+                aria-label="Drag to change priority"
+                title="Drag to reorder · top is highest priority"
+                onPointerDown={(event) => beginDrag(event, todo.id)}
+              >
+                <span aria-hidden="true" />
+                <span aria-hidden="true" />
+                <span aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 className="todo-check"
@@ -113,12 +179,17 @@ export default function TodoList({
                 onClick={() => patch(todo.id, { done: !todo.done })}
               />
               <div className="todo-main">
-                <input
-                  className="todo-text"
-                  value={todo.text}
-                  aria-label="Todo text"
-                  onChange={(event) => patch(todo.id, { text: event.target.value })}
-                />
+                <div className="todo-priority-row">
+                  <span className="todo-priority" aria-label={`Priority ${index + 1}`}>
+                    P{index + 1}
+                  </span>
+                  <input
+                    className="todo-text"
+                    value={todo.text}
+                    aria-label="Todo text"
+                    onChange={(event) => patch(todo.id, { text: event.target.value })}
+                  />
+                </div>
                 <div className="todo-meta">
                   <label className="todo-pad-link">
                     <span>Sketch pad</span>
@@ -146,7 +217,7 @@ export default function TodoList({
                 <button
                   type="button"
                   className="ghost"
-                  aria-label="Move todo up"
+                  aria-label="Raise priority"
                   disabled={index === 0}
                   onClick={() => move(todo.id, -1)}
                 >
@@ -155,7 +226,7 @@ export default function TodoList({
                 <button
                   type="button"
                   className="ghost"
-                  aria-label="Move todo down"
+                  aria-label="Lower priority"
                   disabled={index === todos.length - 1}
                   onClick={() => move(todo.id, 1)}
                 >

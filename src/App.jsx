@@ -44,12 +44,16 @@ export default function App() {
   const [homeTab, setHomeTab] = useState('pages')
   const [libraryFocus, setLibraryFocus] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
+  const [draggingPageId, setDraggingPageId] = useState(null)
+  const [dragOverPageId, setDragOverPageId] = useState(null)
   const skipNextPagesSync = useRef(false)
   const skipNextHabitsSync = useRef(false)
   const skipNextLibrarySync = useRef(false)
   const pagesSyncTimer = useRef(null)
   const habitsSyncTimer = useRef(null)
   const librarySyncTimer = useRef(null)
+  const pageDragRef = useRef(null)
+  const pageDragOverRef = useRef(null)
 
   useEffect(() => {
     savePages(pages)
@@ -341,6 +345,65 @@ export default function App() {
     setPendingDelete(null)
   }
 
+  function movePage(id, direction) {
+    setPages((current) => {
+      const index = current.findIndex((page) => page.id === id)
+      const nextIndex = index + direction
+      if (index < 0 || nextIndex < 0 || nextIndex >= current.length) return current
+      const next = [...current]
+      const [item] = next.splice(index, 1)
+      next.splice(nextIndex, 0, item)
+      return next
+    })
+  }
+
+  function reorderPages(fromId, toId) {
+    if (!fromId || !toId || fromId === toId) return
+    setPages((current) => {
+      const fromIndex = current.findIndex((page) => page.id === fromId)
+      const toIndex = current.findIndex((page) => page.id === toId)
+      if (fromIndex < 0 || toIndex < 0) return current
+      const next = [...current]
+      const [item] = next.splice(fromIndex, 1)
+      next.splice(toIndex, 0, item)
+      return next
+    })
+  }
+
+  function beginPageDrag(event, pageId) {
+    event.preventDefault()
+    event.stopPropagation()
+    pageDragRef.current = { id: pageId }
+    pageDragOverRef.current = pageId
+    setDraggingPageId(pageId)
+    setDragOverPageId(pageId)
+
+    function onMove(moveEvent) {
+      const el = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)
+      const item = el?.closest?.('[data-page-id]')
+      if (!item?.dataset.pageId) return
+      pageDragOverRef.current = item.dataset.pageId
+      setDragOverPageId(item.dataset.pageId)
+    }
+
+    function onUp() {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      const fromId = pageDragRef.current?.id
+      const toId = pageDragOverRef.current
+      pageDragRef.current = null
+      pageDragOverRef.current = null
+      setDraggingPageId(null)
+      setDragOverPageId(null)
+      reorderPages(fromId, toId)
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
+
   if (!isAuthenticated) {
     return (
       <div className="shell home auth-gate">
@@ -460,43 +523,63 @@ export default function App() {
 
       {homeTab === 'pages' ? (
         <section className="page-list" aria-label="Pages">
-          {pages.map((page) => {
+          {pages.map((page, index) => {
             const preview = [...page.pads].reverse().find((pad) => pad.preview)?.preview
             const openTodos = (page.todos || []).filter((todo) => !todo.done).length
             return (
-              <button
-                type="button"
+              <article
                 key={page.id}
-                className="page-card"
-                onClick={() => openPage(page.id)}
+                data-page-id={page.id}
+                className={`page-card ${draggingPageId === page.id ? 'is-dragging' : ''} ${
+                  dragOverPageId === page.id && draggingPageId !== page.id ? 'is-drop-target' : ''
+                }`}
               >
-                <div className="thumb" style={preview ? { backgroundImage: `url(${preview})` } : undefined} />
-                <div className="copy">
-                  <strong>{page.title || 'Untitled'}</strong>
-                  <span>
-                    {page.pads.length} pad{page.pads.length === 1 ? '' : 's'}
-                    {openTodos ? ` · ${openTodos} open to-do${openTodos === 1 ? '' : 's'}` : ''} ·{' '}
-                    {new Date(page.updatedAt).toLocaleDateString()}
-                  </span>
-                </div>
-                <span
-                  className="delete"
-                  role="button"
-                  tabIndex={0}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    requestRemovePage(page)
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.stopPropagation()
-                      requestRemovePage(page)
-                    }
-                  }}
+                <button
+                  type="button"
+                  className="page-move"
+                  aria-label="Drag to reorder page"
+                  title="Drag to reorder"
+                  onPointerDown={(event) => beginPageDrag(event, page.id)}
                 >
-                  Delete
-                </span>
-              </button>
+                  <span aria-hidden="true" />
+                  <span aria-hidden="true" />
+                  <span aria-hidden="true" />
+                </button>
+                <button type="button" className="page-card-main" onClick={() => openPage(page.id)}>
+                  <div className="thumb" style={preview ? { backgroundImage: `url(${preview})` } : undefined} />
+                  <div className="copy">
+                    <strong>{page.title || 'Untitled'}</strong>
+                    <span>
+                      {page.pads.length} pad{page.pads.length === 1 ? '' : 's'}
+                      {openTodos ? ` · ${openTodos} open to-do${openTodos === 1 ? '' : 's'}` : ''} ·{' '}
+                      {new Date(page.updatedAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                </button>
+                <div className="page-card-actions">
+                  <button
+                    type="button"
+                    className="ghost"
+                    aria-label="Move page up"
+                    disabled={index === 0}
+                    onClick={() => movePage(page.id, -1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost"
+                    aria-label="Move page down"
+                    disabled={index === pages.length - 1}
+                    onClick={() => movePage(page.id, 1)}
+                  >
+                    ↓
+                  </button>
+                  <button type="button" className="delete" onClick={() => requestRemovePage(page)}>
+                    Delete
+                  </button>
+                </div>
+              </article>
             )
           })}
         </section>
@@ -529,15 +612,19 @@ export default function App() {
                   </button>
                 </header>
                 <ul className="home-todo-list">
-                  {(page.todos || []).map((todo) => {
+                  {(page.todos || []).map((todo, todoIndex) => {
                     const padIndex = page.pads.findIndex((pad) => pad.id === todo.padId)
                     const pad = padIndex >= 0 ? page.pads[padIndex] : null
+                    const todoCount = (page.todos || []).length
                     return (
                       <li key={todo.id} className={todo.done ? 'is-done' : ''}>
                         <span className={`home-todo-mark ${todo.done ? 'on' : ''}`} aria-hidden="true" />
                         <div className="home-todo-row">
                           <div>
-                            <strong>{todo.text || 'Untitled to-do'}</strong>
+                            <strong>
+                              <span className="todo-priority">P{todoIndex + 1}</span>{' '}
+                              {todo.text || 'Untitled to-do'}
+                            </strong>
                             {pad ? (
                               <button
                                 type="button"
@@ -548,13 +635,55 @@ export default function App() {
                               </button>
                             ) : null}
                           </div>
-                          <button
-                            type="button"
-                            className="delete home-todo-delete"
-                            onClick={() => requestRemoveTodo(page.id, todo)}
-                          >
-                            Delete
-                          </button>
+                          <div className="home-todo-actions">
+                            <button
+                              type="button"
+                              className="ghost"
+                              aria-label="Raise priority"
+                              disabled={todoIndex === 0}
+                              onClick={() => {
+                                setPages((current) =>
+                                  current.map((item) => {
+                                    if (item.id !== page.id) return item
+                                    const todos = [...(item.todos || [])]
+                                    if (todoIndex <= 0) return item
+                                    const [moved] = todos.splice(todoIndex, 1)
+                                    todos.splice(todoIndex - 1, 0, moved)
+                                    return { ...item, todos, updatedAt: new Date().toISOString() }
+                                  }),
+                                )
+                              }}
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              className="ghost"
+                              aria-label="Lower priority"
+                              disabled={todoIndex >= todoCount - 1}
+                              onClick={() => {
+                                setPages((current) =>
+                                  current.map((item) => {
+                                    if (item.id !== page.id) return item
+                                    const todos = [...(item.todos || [])]
+                                    if (todoIndex >= todos.length - 1) return item
+                                    const [moved] = todos.splice(todoIndex, 1)
+                                    todos.splice(todoIndex + 1, 0, moved)
+                                    return { ...item, todos, updatedAt: new Date().toISOString() }
+                                  }),
+                                )
+                              }}
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              className="delete home-todo-delete"
+                              onClick={() => requestRemoveTodo(page.id, todo)}
+                            >
+                              Delete
+                            </button>
+                          </div>
                         </div>
                       </li>
                     )
