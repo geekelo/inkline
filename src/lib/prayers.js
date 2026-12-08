@@ -55,7 +55,11 @@ export function loadPrayers() {
 }
 
 export function savePrayers(prayers) {
-  localStorage.setItem(KEY, JSON.stringify(prayers))
+  try {
+    localStorage.setItem(KEY, JSON.stringify(prayers))
+  } catch {
+    // ignore quota / private mode
+  }
 }
 
 export function ensurePrayersPage(pages) {

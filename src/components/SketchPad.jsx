@@ -124,6 +124,7 @@ function drawNote(ctx, mark) {
 }
 
 function drawPad(ctx, marks, width, height, skipId = null) {
+  const list = Array.isArray(marks) ? marks : []
   ctx.clearRect(0, 0, width, height)
   ctx.fillStyle = '#f7f1e6'
   ctx.fillRect(0, 0, width, height)
@@ -138,8 +139,8 @@ function drawPad(ctx, marks, width, height, skipId = null) {
     ctx.stroke()
   }
 
-  for (const mark of marks) {
-    if (skipId && mark.id === skipId) continue
+  for (const mark of list) {
+    if (!mark || (skipId && mark.id === skipId)) continue
 
     if (isTextMark(mark)) {
       drawNote(ctx, mark)
@@ -228,7 +229,7 @@ export default function SketchPad({
 
   useEffect(() => {
     if (!isSketch) return
-    marksRef.current = pad.strokes || []
+    marksRef.current = Array.isArray(pad.strokes) ? pad.strokes : []
     const canvas = canvasRef.current
     if (!canvas) return
     if (canvas.height !== liveHeight) canvas.height = liveHeight

@@ -32,7 +32,15 @@ import { loadHabits, saveHabits } from './lib/habits'
 import { loadLibrary, saveLibrary } from './lib/library'
 import { loadPrayers, normalizePrayers, savePrayers } from './lib/prayers'
 import { scheduleTodoReminders } from './lib/reminders'
-import { createPage, formatReminder, loadPages, padLabel, savePages } from './lib/storage'
+import {
+  createPage,
+  formatReminder,
+  loadPages,
+  normalizePad,
+  normalizePage,
+  padLabel,
+  savePages,
+} from './lib/storage'
 
 const HOME_TAB_LABELS = {
   pages: 'Pages',
@@ -44,14 +52,12 @@ const HOME_TAB_LABELS = {
 }
 
 function normalizeRemotePage(page) {
-  return {
-    ...page,
-    todoDescription: page.todoDescription || page.todo_description || '',
-    pads: Array.isArray(page.pads) ? page.pads : [],
-    todos: Array.isArray(page.todos) ? page.todos : [],
-    libraryPage: Boolean(page.libraryPage),
-    prayersPage: Boolean(page.prayersPage),
-  }
+  return normalizePage({
+    ...(page && typeof page === 'object' ? page : {}),
+    todoDescription: page?.todoDescription || page?.todo_description || '',
+    libraryPage: Boolean(page?.libraryPage),
+    prayersPage: Boolean(page?.prayersPage),
+  })
 }
 
 export default function App() {
@@ -329,15 +335,13 @@ export default function App() {
     try {
       const data = await fetchPage(token, page.id)
       const remote = normalizeRemotePage(data.page || data)
+      skipNextPagesSync.current = true
       setPages((current) => {
         const exists = current.some((item) => item.id === remote.id)
-        const next = exists
+        return exists
           ? current.map((item) => (item.id === remote.id ? remote : item))
           : [remote, ...current]
-        savePages(next)
-        return next
       })
-      skipNextPagesSync.current = true
       setTimedStatus(setPageRefreshStatuses, page.id, 'refreshed')
     } catch (error) {
       setTimedStatus(setPageRefreshStatuses, page.id, 'error')
@@ -352,21 +356,19 @@ export default function App() {
     setAuthError('')
     try {
       const data = await fetchPad(token, page.id, pad.id)
-      const remotePad = data.pad
+      const remotePad = normalizePad(data.pad)
       if (!remotePad?.id) throw new Error('Pad missing from server')
-      setPages((current) => {
-        const next = current.map((item) => {
+      skipNextPagesSync.current = true
+      setPages((current) =>
+        current.map((item) => {
           if (item.id !== page.id) return item
           const pads = Array.isArray(item.pads) ? [...item.pads] : []
           const index = pads.findIndex((entry) => entry.id === remotePad.id)
           if (index >= 0) pads[index] = remotePad
           else pads.push(remotePad)
-          return { ...item, pads, updatedAt: new Date().toISOString() }
-        })
-        savePages(next)
-        return next
-      })
-      skipNextPagesSync.current = true
+          return normalizePage({ ...item, pads, updatedAt: new Date().toISOString() })
+        }),
+      )
       setTimedStatus(setPadRefreshStatuses, pad.id, 'refreshed')
     } catch (error) {
       setTimedStatus(setPadRefreshStatuses, pad.id, 'error')
@@ -786,7 +788,8 @@ export default function App() {
       {homeTab === 'pages' ? (
         <section className="page-list" aria-label="Pages">
           {pages.map((page, index) => {
-            const preview = [...page.pads].reverse().find((pad) => pad.preview)?.preview
+            const pads = Array.isArray(page.pads) ? page.pads : []
+            const preview = [...pads].reverse().find((pad) => pad?.preview)?.preview
             const openTodos = (page.todos || []).filter((todo) => !todo.done).length
             const money = pageMoneyTotals(expenses, page.id)
             return (
@@ -813,9 +816,9 @@ export default function App() {
                   <div className="copy">
                     <strong>{page.title || 'Untitled'}</strong>
                     <span>
-                      {page.pads.length} pad{page.pads.length === 1 ? '' : 's'}
+                      {pads.length} pad{pads.length === 1 ? '' : 's'}
                       {openTodos ? ` · ${openTodos} open to-do${openTodos === 1 ? '' : 's'}` : ''} ·{' '}
-                      {new Date(page.updatedAt).toLocaleDateString()}
+                      {new Date(page.updatedAt || Date.now()).toLocaleDateString()}
                     </span>
                     <span className="page-money-line">
                       In {formatMoney(money.inflow, money.currency)} · Out{' '}
@@ -898,8 +901,9 @@ export default function App() {
                 </header>
                 <ul className="home-todo-list">
                   {(page.todos || []).map((todo, todoIndex) => {
-                    const padIndex = page.pads.findIndex((pad) => pad.id === todo.padId)
-                    const pad = padIndex >= 0 ? page.pads[padIndex] : null
+                    const pagePads = Array.isArray(page.pads) ? page.pads : []
+                    const padIndex = pagePads.findIndex((pad) => pad?.id === todo.padId)
+                    const pad = padIndex >= 0 ? pagePads[padIndex] : null
                     const todoCount = (page.todos || []).length
                     return (
                       <li key={todo.id} className={todo.done ? 'is-done' : ''}>

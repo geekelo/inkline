@@ -25,6 +25,8 @@ export default function PageTimeline({
   onRefreshPad = null,
 }) {
   const money = useMemo(() => pageMoneyTotals(expenses, page.id), [expenses, page.id])
+  const pads = Array.isArray(page?.pads) ? page.pads.filter(Boolean) : []
+  const todos = Array.isArray(page?.todos) ? page.todos.filter(Boolean) : []
   const endRef = useRef(null)
   const dragRef = useRef(null)
   const dragOverRef = useRef(null)
@@ -34,7 +36,7 @@ export default function PageTimeline({
   useEffect(() => {
     if (focusPadId) return
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [page.pads.length, focusPadId])
+  }, [pads.length, focusPadId])
 
   useEffect(() => {
     if (!focusPadId) return
@@ -46,7 +48,7 @@ export default function PageTimeline({
     onChange({
       ...page,
       updatedAt: new Date().toISOString(),
-      pads: page.pads.map((pad) => (pad.id === nextPad.id ? nextPad : pad)),
+      pads: pads.map((pad) => (pad.id === nextPad.id ? nextPad : pad)),
     })
   }
 
@@ -54,7 +56,7 @@ export default function PageTimeline({
     onChange({
       ...page,
       updatedAt: new Date().toISOString(),
-      pads: [...page.pads, createPad()],
+      pads: [...pads, createPad()],
     })
   }
 
@@ -72,10 +74,10 @@ export default function PageTimeline({
 
   function reorderPads(fromId, toId) {
     if (!fromId || !toId || fromId === toId) return
-    const fromIndex = page.pads.findIndex((pad) => pad.id === fromId)
-    const toIndex = page.pads.findIndex((pad) => pad.id === toId)
+    const fromIndex = pads.findIndex((pad) => pad.id === fromId)
+    const toIndex = pads.findIndex((pad) => pad.id === toId)
     if (fromIndex < 0 || toIndex < 0) return
-    const next = [...page.pads]
+    const next = [...pads]
     const [item] = next.splice(fromIndex, 1)
     next.splice(toIndex, 0, item)
     onChange({ ...page, pads: next, updatedAt: new Date().toISOString() })
@@ -165,9 +167,9 @@ export default function PageTimeline({
       </header>
 
       <TodoList
-        todos={page.todos}
-        description={page.todoDescription}
-        pads={page.pads}
+        todos={todos}
+        description={page.todoDescription || ''}
+        pads={pads}
         onChange={updateTodos}
         onDescriptionChange={updateTodoDescription}
         onOpenPad={openPad}
@@ -175,7 +177,7 @@ export default function PageTimeline({
 
       <div className="timeline">
         <div className="rail" aria-hidden="true" />
-        {page.pads.map((pad) => (
+        {pads.map((pad) => (
           <div
             className={`timeline-item ${draggingId === pad.id ? 'is-dragging' : ''} ${
               dragOverId === pad.id && draggingId !== pad.id ? 'is-drop-target' : ''

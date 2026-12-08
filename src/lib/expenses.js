@@ -78,7 +78,11 @@ export function loadExpenses() {
 }
 
 export function saveExpenses(expenses) {
-  localStorage.setItem(KEY, JSON.stringify(expenses))
+  try {
+    localStorage.setItem(KEY, JSON.stringify(expenses))
+  } catch {
+    // ignore quota / private mode
+  }
 }
 
 export function createEntry({ type, amount, source, category, note, date, pageId, padId }) {

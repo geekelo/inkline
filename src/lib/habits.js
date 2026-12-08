@@ -73,7 +73,11 @@ export function loadHabits() {
 }
 
 export function saveHabits(habits) {
-  localStorage.setItem(KEY, JSON.stringify(habits))
+  try {
+    localStorage.setItem(KEY, JSON.stringify(habits))
+  } catch {
+    // ignore quota / private mode
+  }
 }
 
 export function computeStreak(history = []) {

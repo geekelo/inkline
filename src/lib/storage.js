@@ -41,17 +41,21 @@ function blankPage(title = 'Untitled') {
   }
 }
 
-function normalizePad(pad) {
+export function normalizePad(pad) {
+  if (!pad || typeof pad !== 'object') return null
   return {
     ...pad,
+    id: pad.id || crypto.randomUUID(),
     title: pad.title || '',
     description: pad.description || '',
     mode: pad.mode === 'text' ? 'text' : 'sketch',
     noteBody: pad.noteBody || '',
     height: pad.height || DEFAULT_PAD_HEIGHT,
     strokes: Array.isArray(pad.strokes) ? pad.strokes : [],
+    preview: pad.preview || null,
     libraryRef: pad.libraryRef || null,
     prayerPad: Boolean(pad.prayerPad),
+    createdAt: pad.createdAt || new Date().toISOString(),
   }
 }
 
@@ -63,8 +67,10 @@ function normalizeReminderAt(value) {
 }
 
 function normalizeTodo(todo) {
+  if (!todo || typeof todo !== 'object') return null
   return {
     ...todo,
+    id: todo.id || crypto.randomUUID(),
     text: todo.text || '',
     done: Boolean(todo.done),
     padId: todo.padId || null,
@@ -72,14 +78,22 @@ function normalizeTodo(todo) {
   }
 }
 
-function normalizePage(page) {
+export function normalizePage(page) {
+  if (!page || typeof page !== 'object') return blankPage('Untitled')
+  const pads = (Array.isArray(page.pads) ? page.pads : [])
+    .map(normalizePad)
+    .filter(Boolean)
   return {
     ...page,
-    pads: (Array.isArray(page.pads) ? page.pads : [blankPad()]).map(normalizePad),
-    todos: (Array.isArray(page.todos) ? page.todos : []).map(normalizeTodo),
-    todoDescription: page.todoDescription || '',
+    id: page.id || crypto.randomUUID(),
+    title: page.title || 'Untitled',
+    pads: pads.length ? pads : [blankPad()],
+    todos: (Array.isArray(page.todos) ? page.todos : []).map(normalizeTodo).filter(Boolean),
+    todoDescription: page.todoDescription || page.todo_description || '',
     libraryPage: Boolean(page.libraryPage),
     prayersPage: Boolean(page.prayersPage),
+    createdAt: page.createdAt || new Date().toISOString(),
+    updatedAt: page.updatedAt || page.createdAt || new Date().toISOString(),
   }
 }
 
@@ -96,7 +110,11 @@ export function loadPages() {
 }
 
 export function savePages(pages) {
-  localStorage.setItem(KEY, JSON.stringify(pages))
+  try {
+    localStorage.setItem(KEY, JSON.stringify(pages))
+  } catch {
+    // Quota / private mode should not blank the app.
+  }
 }
 
 export function createPage(title) {

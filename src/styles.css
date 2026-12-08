@@ -124,6 +124,19 @@ button {
   margin-left: auto;
 }
 
+.error-boundary-detail {
+  margin: 1rem 0 0;
+  max-width: 40rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow: auto;
+  font-size: 0.85rem;
+}
+
 .install-hint {
   margin: 0;
   color: var(--muted);

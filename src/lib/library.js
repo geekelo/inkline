@@ -57,7 +57,11 @@ export function loadLibrary() {
 }
 
 export function saveLibrary(library) {
-  localStorage.setItem(KEY, JSON.stringify(library))
+  try {
+    localStorage.setItem(KEY, JSON.stringify(library))
+  } catch {
+    // ignore quota / private mode
+  }
 }
 
 export function createEbook(partial = {}) {
