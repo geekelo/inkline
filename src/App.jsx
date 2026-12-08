@@ -43,6 +43,7 @@ export default function App() {
   const [focusPadId, setFocusPadId] = useState(null)
   const [homeTab, setHomeTab] = useState('pages')
   const [libraryFocus, setLibraryFocus] = useState(null)
+  const [pendingDelete, setPendingDelete] = useState(null)
   const skipNextPagesSync = useRef(false)
   const skipNextHabitsSync = useRef(false)
   const skipNextLibrarySync = useRef(false)
@@ -289,15 +290,55 @@ export default function App() {
     setHomeTab('library')
   }
 
-  function removePage(id) {
+  function requestRemovePage(page) {
+    setPendingDelete({
+      kind: 'page',
+      id: page.id,
+      title: page.title || 'Untitled',
+    })
+  }
+
+  function requestRemoveTodo(pageId, todo) {
+    setPendingDelete({
+      kind: 'todo',
+      pageId,
+      todoId: todo.id,
+      title: todo.text || 'Untitled to-do',
+    })
+  }
+
+  function confirmPendingDelete() {
+    if (!pendingDelete) return
+    const target = pendingDelete
+    setPendingDelete(null)
+
+    if (target.kind === 'todo') {
+      setPages((current) =>
+        current.map((page) =>
+          page.id === target.pageId
+            ? {
+                ...page,
+                todos: (page.todos || []).filter((todo) => todo.id !== target.todoId),
+                updatedAt: new Date().toISOString(),
+              }
+            : page,
+        ),
+      )
+      return
+    }
+
     setPages((current) => {
-      const next = current.filter((page) => page.id !== id)
+      const next = current.filter((page) => page.id !== target.id)
       return next.length ? next : [createPage('First page')]
     })
-    if (pageId === id) {
+    if (pageId === target.id) {
       setPageId(null)
       setFocusPadId(null)
     }
+  }
+
+  function cancelPendingDelete() {
+    setPendingDelete(null)
   }
 
   if (!isAuthenticated) {
@@ -444,12 +485,12 @@ export default function App() {
                   tabIndex={0}
                   onClick={(event) => {
                     event.stopPropagation()
-                    removePage(page.id)
+                    requestRemovePage(page)
                   }}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.stopPropagation()
-                      removePage(page.id)
+                      requestRemovePage(page)
                     }
                   }}
                 >
@@ -494,17 +535,26 @@ export default function App() {
                     return (
                       <li key={todo.id} className={todo.done ? 'is-done' : ''}>
                         <span className={`home-todo-mark ${todo.done ? 'on' : ''}`} aria-hidden="true" />
-                        <div>
-                          <strong>{todo.text || 'Untitled to-do'}</strong>
-                          {pad ? (
-                            <button
-                              type="button"
-                              className="ghost home-todo-pad"
-                              onClick={() => openPage(page.id, pad.id)}
-                            >
-                              {padLabel(pad, padIndex)}
-                            </button>
-                          ) : null}
+                        <div className="home-todo-row">
+                          <div>
+                            <strong>{todo.text || 'Untitled to-do'}</strong>
+                            {pad ? (
+                              <button
+                                type="button"
+                                className="ghost home-todo-pad"
+                                onClick={() => openPage(page.id, pad.id)}
+                              >
+                                {padLabel(pad, padIndex)}
+                              </button>
+                            ) : null}
+                          </div>
+                          <button
+                            type="button"
+                            className="delete home-todo-delete"
+                            onClick={() => requestRemoveTodo(page.id, todo)}
+                          >
+                            Delete
+                          </button>
                         </div>
                       </li>
                     )
@@ -530,6 +580,43 @@ export default function App() {
           onPagesChange={setPages}
           onOpenSketch={openPage}
         />
+      ) : null}
+
+      {pendingDelete ? (
+        <div
+          className="confirm-backdrop"
+          role="presentation"
+          onClick={cancelPendingDelete}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') cancelPendingDelete()
+          }}
+        >
+          <div
+            className="confirm-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-confirm-title"
+            aria-describedby="delete-confirm-desc"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="delete-confirm-title">
+              {pendingDelete.kind === 'todo' ? 'Delete to-do?' : 'Delete page?'}
+            </h2>
+            <p id="delete-confirm-desc">
+              {pendingDelete.kind === 'todo'
+                ? `“${pendingDelete.title}” will be removed. This can’t be undone.`
+                : `“${pendingDelete.title}” and its pads will be removed. This can’t be undone.`}
+            </p>
+            <div className="confirm-actions">
+              <button type="button" className="ghost" onClick={cancelPendingDelete}>
+                Cancel
+              </button>
+              <button type="button" className="confirm-danger" onClick={confirmPendingDelete}>
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </div>
   )

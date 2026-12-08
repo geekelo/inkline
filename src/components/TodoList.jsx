@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { createTodo, padLabel } from '../lib/storage'
 
 export default function TodoList({
@@ -8,6 +9,8 @@ export default function TodoList({
   onDescriptionChange,
   onOpenPad,
 }) {
+  const [pendingDelete, setPendingDelete] = useState(null)
+
   function update(next) {
     onChange(next)
   }
@@ -33,8 +36,22 @@ export default function TodoList({
     )
   }
 
-  function remove(id) {
+  function requestRemove(todo) {
+    setPendingDelete({
+      id: todo.id,
+      title: todo.text || 'Untitled to-do',
+    })
+  }
+
+  function confirmRemove() {
+    if (!pendingDelete) return
+    const id = pendingDelete.id
+    setPendingDelete(null)
     update(todos.filter((todo) => todo.id !== id))
+  }
+
+  function cancelRemove() {
+    setPendingDelete(null)
   }
 
   function move(id, direction) {
@@ -144,8 +161,13 @@ export default function TodoList({
                 >
                   ↓
                 </button>
-                <button type="button" className="ghost" aria-label="Remove todo" onClick={() => remove(todo.id)}>
-                  ×
+                <button
+                  type="button"
+                  className="delete todo-delete"
+                  aria-label="Delete todo"
+                  onClick={() => requestRemove(todo)}
+                >
+                  Delete
                 </button>
               </div>
             </li>
@@ -167,6 +189,39 @@ export default function TodoList({
           Add
         </button>
       </form>
+
+      {pendingDelete ? (
+        <div
+          className="confirm-backdrop"
+          role="presentation"
+          onClick={cancelRemove}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') cancelRemove()
+          }}
+        >
+          <div
+            className="confirm-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-todo-title"
+            aria-describedby="delete-todo-desc"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="delete-todo-title">Delete to-do?</h2>
+            <p id="delete-todo-desc">
+              “{pendingDelete.title}” will be removed. This can’t be undone.
+            </p>
+            <div className="confirm-actions">
+              <button type="button" className="ghost" onClick={cancelRemove}>
+                Cancel
+              </button>
+              <button type="button" className="confirm-danger" onClick={confirmRemove}>
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   )
 }
