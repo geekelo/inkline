@@ -1,5 +1,12 @@
 import { useRef, useState } from 'react'
-import { createTodo, padLabel } from '../lib/storage'
+import { ensureNotificationPermission } from '../lib/reminders'
+import {
+  createTodo,
+  formatReminder,
+  fromDatetimeLocalValue,
+  padLabel,
+  toDatetimeLocalValue,
+} from '../lib/storage'
 
 export default function TodoList({
   todos = [],
@@ -38,6 +45,12 @@ export default function TodoList({
           : todo,
       ),
     )
+  }
+
+  async function setReminder(id, value) {
+    const reminderAt = fromDatetimeLocalValue(value)
+    if (reminderAt) await ensureNotificationPermission()
+    patch(id, { reminderAt })
   }
 
   function requestRemove(todo) {
@@ -192,7 +205,7 @@ export default function TodoList({
                 </div>
                 <div className="todo-meta">
                   <label className="todo-pad-link">
-                    <span>Sketch pad</span>
+                    <span>Pad</span>
                     <select
                       value={todo.padId || ''}
                       aria-label="Linked sketch pad"
@@ -206,6 +219,26 @@ export default function TodoList({
                       ))}
                     </select>
                   </label>
+                  <label className="todo-reminder">
+                    <span>Reminder</span>
+                    <input
+                      type="datetime-local"
+                      value={toDatetimeLocalValue(todo.reminderAt)}
+                      aria-label="Optional reminder"
+                      onChange={(event) => setReminder(todo.id, event.target.value)}
+                    />
+                  </label>
+                  {todo.reminderAt ? (
+                    <button
+                      type="button"
+                      className="ghost todo-jump"
+                      onClick={() => patch(todo.id, { reminderAt: null })}
+                    >
+                      Clear · {formatReminder(todo.reminderAt)}
+                    </button>
+                  ) : (
+                    <span className="todo-reminder-hint">Optional</span>
+                  )}
                   {linkedPad && onOpenPad ? (
                     <button type="button" className="ghost todo-jump" onClick={() => onOpenPad(todo.padId)}>
                       Open {padLabel(linkedPad, linkedIndex)}

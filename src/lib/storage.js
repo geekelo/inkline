@@ -24,6 +24,7 @@ function blankTodo(text = '') {
     text,
     done: false,
     padId: null,
+    reminderAt: null,
     createdAt: new Date().toISOString(),
   }
 }
@@ -50,7 +51,15 @@ function normalizePad(pad) {
     height: pad.height || DEFAULT_PAD_HEIGHT,
     strokes: Array.isArray(pad.strokes) ? pad.strokes : [],
     libraryRef: pad.libraryRef || null,
+    prayerPad: Boolean(pad.prayerPad),
   }
+}
+
+function normalizeReminderAt(value) {
+  if (!value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toISOString()
 }
 
 function normalizeTodo(todo) {
@@ -59,6 +68,7 @@ function normalizeTodo(todo) {
     text: todo.text || '',
     done: Boolean(todo.done),
     padId: todo.padId || null,
+    reminderAt: normalizeReminderAt(todo.reminderAt),
   }
 }
 
@@ -68,6 +78,8 @@ function normalizePage(page) {
     pads: (Array.isArray(page.pads) ? page.pads : [blankPad()]).map(normalizePad),
     todos: (Array.isArray(page.todos) ? page.todos : []).map(normalizeTodo),
     todoDescription: page.todoDescription || '',
+    libraryPage: Boolean(page.libraryPage),
+    prayersPage: Boolean(page.prayersPage),
   }
 }
 
@@ -103,4 +115,31 @@ export function padLabel(pad, index = 0) {
   const title = pad?.title?.trim()
   if (title) return title
   return pad?.mode === 'text' ? `Note ${index + 1}` : `Sketch pad ${index + 1}`
+}
+
+export function toDatetimeLocalValue(iso) {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+export function fromDatetimeLocalValue(value) {
+  if (!value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toISOString()
+}
+
+export function formatReminder(iso) {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
 }

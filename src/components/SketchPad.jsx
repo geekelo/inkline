@@ -251,10 +251,6 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
     setInteraction(next)
   }
 
-  function toggleInteraction() {
-    setInteractionMode(interaction === 'write' ? 'view' : 'write')
-  }
-
   function setMode(nextMode) {
     if (nextMode === mode) return
     if (draftRef.current) finishTextDraft()
@@ -667,98 +663,6 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
             </time>
           </div>
         </div>
-        <div className="pad-tools" aria-label="Pad tools">
-          <div className="pad-mode-switch" role="tablist" aria-label="Pad mode">
-            <button
-              type="button"
-              role="tab"
-              className={isSketch ? 'on' : ''}
-              aria-selected={isSketch}
-              onClick={() => setMode('sketch')}
-            >
-              Sketch
-            </button>
-            <button
-              type="button"
-              role="tab"
-              className={!isSketch ? 'on' : ''}
-              aria-selected={!isSketch}
-              onClick={() => setMode('text')}
-            >
-              Text
-            </button>
-          </div>
-          <div className="pad-mode-switch" role="tablist" aria-label="Interaction mode">
-            <button
-              type="button"
-              role="tab"
-              className={!canWrite ? 'on' : ''}
-              aria-selected={!canWrite}
-              onClick={() => setInteractionMode('view')}
-            >
-              View
-            </button>
-            <button
-              type="button"
-              role="tab"
-              className={canWrite ? 'on' : ''}
-              aria-selected={canWrite}
-              onClick={() => setInteractionMode('write')}
-            >
-              Write
-            </button>
-          </div>
-          {isSketch && canWrite ? (
-            <>
-              <button type="button" className={tool === 'pen' ? 'on' : ''} onClick={() => selectTool('pen')}>
-                Pen
-              </button>
-              <button type="button" className={tool === 'text' ? 'on' : ''} onClick={() => selectTool('text')}>
-                Type
-              </button>
-              <button type="button" className={tool === 'eraser' ? 'on' : ''} onClick={() => selectTool('eraser')}>
-                Eraser
-              </button>
-              <div className="swatches">
-                {COLORS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`swatch ${color === item.value && tool !== 'eraser' ? 'on' : ''}`}
-                    style={{ '--ink': item.value }}
-                    aria-label={item.label}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      if (tool === 'eraser') selectTool('pen')
-                      setColor(item.value)
-                      if (draftRef.current) updateDraft({ color: item.value })
-                    }}
-                  />
-                ))}
-              </div>
-              <label className="size" onMouseDown={(event) => event.preventDefault()}>
-                <span>{tool === 'text' ? 'Size' : 'Width'}</span>
-                <input
-                  type="range"
-                  min="1"
-                  max="18"
-                  value={size}
-                  onChange={(event) => {
-                    const nextSize = Number(event.target.value)
-                    setSize(nextSize)
-                    if (draftRef.current) updateDraft({ size: nextSize })
-                  }}
-                />
-              </label>
-              <button type="button" onClick={undo} disabled={!pad.strokes?.length && !draft}>
-                Undo
-              </button>
-              <button type="button" className="ghost" onClick={clearPad} disabled={!pad.strokes?.length && !draft}>
-                Clear
-              </button>
-            </>
-          ) : null}
-        </div>
       </header>
 
       {isSketch ? (
@@ -898,18 +802,97 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
         </div>
       )}
 
-      <div className="pad-interaction-dock">
-        <button
-          type="button"
-          className={`pad-interaction-toggle ${canWrite ? 'is-write' : 'is-view'}`}
-          aria-pressed={canWrite}
-          aria-label={canWrite ? 'Switch to view mode' : 'Switch to write mode'}
-          title={canWrite ? 'View — scroll without editing' : 'Write — draw or type'}
-          onClick={toggleInteraction}
-        >
-          <span className="pad-interaction-label">{canWrite ? 'Write' : 'View'}</span>
-          <span className="pad-interaction-hint">{canWrite ? 'Tap for View' : 'Tap for Write'}</span>
-        </button>
+      <div className="pad-tools pad-tools-base" aria-label="Pad writing settings">
+        <div className="pad-mode-switch" role="tablist" aria-label="Pad mode">
+          <button
+            type="button"
+            role="tab"
+            className={isSketch ? 'on' : ''}
+            aria-selected={isSketch}
+            onClick={() => setMode('sketch')}
+          >
+            Sketch
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className={!isSketch ? 'on' : ''}
+            aria-selected={!isSketch}
+            onClick={() => setMode('text')}
+          >
+            Text
+          </button>
+        </div>
+        <div className="pad-mode-switch" role="tablist" aria-label="Interaction mode">
+          <button
+            type="button"
+            role="tab"
+            className={!canWrite ? 'on' : ''}
+            aria-selected={!canWrite}
+            onClick={() => setInteractionMode('view')}
+          >
+            View
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className={canWrite ? 'on' : ''}
+            aria-selected={canWrite}
+            onClick={() => setInteractionMode('write')}
+          >
+            Write
+          </button>
+        </div>
+        {isSketch && canWrite ? (
+          <>
+            <button type="button" className={tool === 'pen' ? 'on' : ''} onClick={() => selectTool('pen')}>
+              Pen
+            </button>
+            <button type="button" className={tool === 'text' ? 'on' : ''} onClick={() => selectTool('text')}>
+              Type
+            </button>
+            <button type="button" className={tool === 'eraser' ? 'on' : ''} onClick={() => selectTool('eraser')}>
+              Eraser
+            </button>
+            <div className="swatches">
+              {COLORS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`swatch ${color === item.value && tool !== 'eraser' ? 'on' : ''}`}
+                  style={{ '--ink': item.value }}
+                  aria-label={item.label}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    if (tool === 'eraser') selectTool('pen')
+                    setColor(item.value)
+                    if (draftRef.current) updateDraft({ color: item.value })
+                  }}
+                />
+              ))}
+            </div>
+            <label className="size" onMouseDown={(event) => event.preventDefault()}>
+              <span>{tool === 'text' ? 'Size' : 'Width'}</span>
+              <input
+                type="range"
+                min="1"
+                max="18"
+                value={size}
+                onChange={(event) => {
+                  const nextSize = Number(event.target.value)
+                  setSize(nextSize)
+                  if (draftRef.current) updateDraft({ size: nextSize })
+                }}
+              />
+            </label>
+            <button type="button" onClick={undo} disabled={!pad.strokes?.length && !draft}>
+              Undo
+            </button>
+            <button type="button" className="ghost" onClick={clearPad} disabled={!pad.strokes?.length && !draft}>
+              Clear
+            </button>
+          </>
+        ) : null}
       </div>
     </article>
   )

@@ -5,6 +5,7 @@ import HabitsHub from './components/HabitsHub'
 import InstallAppButton from './components/InstallAppButton'
 import LibraryHub from './components/LibraryHub'
 import PageTimeline from './components/PageTimeline'
+import PrayersHub from './components/PrayersHub'
 import {
   clearAuth,
   fetchBootstrap,
@@ -18,11 +19,14 @@ import {
   syncHabits,
   syncLibrary,
   syncPages,
+  syncPrayers,
 } from './lib/api'
 import { formatMoney, loadExpenses, normalizeExpenses, pageMoneyTotals, saveExpenses } from './lib/expenses'
 import { loadHabits, saveHabits } from './lib/habits'
 import { loadLibrary, saveLibrary } from './lib/library'
-import { createPage, loadPages, padLabel, savePages } from './lib/storage'
+import { loadPrayers, normalizePrayers, savePrayers } from './lib/prayers'
+import { scheduleTodoReminders } from './lib/reminders'
+import { createPage, formatReminder, loadPages, padLabel, savePages } from './lib/storage'
 
 function normalizeRemotePage(page) {
   return {
@@ -30,6 +34,8 @@ function normalizeRemotePage(page) {
     todoDescription: page.todoDescription || page.todo_description || '',
     pads: Array.isArray(page.pads) ? page.pads : [],
     todos: Array.isArray(page.todos) ? page.todos : [],
+    libraryPage: Boolean(page.libraryPage),
+    prayersPage: Boolean(page.prayersPage),
   }
 }
 
@@ -39,6 +45,7 @@ export default function App() {
   const [habits, setHabits] = useState(() => loadHabits())
   const [library, setLibrary] = useState(() => loadLibrary())
   const [expenses, setExpenses] = useState(() => loadExpenses())
+  const [prayers, setPrayers] = useState(() => loadPrayers())
   const [user, setUser] = useState(stored?.user || null)
   const [token, setToken] = useState(stored?.token || null)
   const [authReady, setAuthReady] = useState(!stored?.token)
@@ -55,10 +62,12 @@ export default function App() {
   const skipNextHabitsSync = useRef(false)
   const skipNextLibrarySync = useRef(false)
   const skipNextExpensesSync = useRef(false)
+  const skipNextPrayersSync = useRef(false)
   const pagesSyncTimer = useRef(null)
   const habitsSyncTimer = useRef(null)
   const librarySyncTimer = useRef(null)
   const expensesSyncTimer = useRef(null)
+  const prayersSyncTimer = useRef(null)
   const pageDragRef = useRef(null)
   const pageDragOverRef = useRef(null)
 
@@ -79,6 +88,12 @@ export default function App() {
   }, [expenses])
 
   useEffect(() => {
+    savePrayers(prayers)
+  }, [prayers])
+
+  useEffect(() => scheduleTodoReminders(pages), [pages])
+
+  useEffect(() => {
     if (!token) {
       setAuthReady(true)
       return undefined
@@ -94,20 +109,24 @@ export default function App() {
         const localHabits = loadHabits()
         const localLibrary = loadLibrary()
         const localExpenses = loadExpenses()
+        const localPrayers = loadPrayers()
         const remoteHabits = data.habits || {}
         const remoteLibrary = data.library || {}
         const remoteExpenses = normalizeExpenses(data.expenses || {})
+        const remotePrayers = normalizePrayers(data.prayers || {})
         const remoteHasHabits =
           remoteHabits.bible ||
           (remoteHabits.books || []).length > 0 ||
           Object.keys(remoteHabits.checkIns || {}).length > 0
         const remoteHasLibrary = Array.isArray(remoteLibrary.ebooks) && remoteLibrary.ebooks.length > 0
         const remoteHasExpenses = (remoteExpenses.entries || []).length > 0
+        const remoteHasPrayers = (remotePrayers.prayers || []).length > 0
 
         skipNextPagesSync.current = Boolean(remotePages.length)
         skipNextHabitsSync.current = remoteHasHabits
         skipNextLibrarySync.current = remoteHasLibrary
         skipNextExpensesSync.current = remoteHasExpenses
+        skipNextPrayersSync.current = remoteHasPrayers
         setPages(remotePages.length ? remotePages : localPages)
         setHabits({
           ...(remoteHasHabits ? remoteHabits : localHabits),
@@ -115,6 +134,7 @@ export default function App() {
         })
         setLibrary(remoteHasLibrary ? remoteLibrary : localLibrary)
         setExpenses(remoteHasExpenses ? remoteExpenses : localExpenses)
+        setPrayers(remoteHasPrayers ? remotePrayers : localPrayers)
         setUser(data.user)
         storeAuth(token, data.user)
         setAuthError('')
@@ -188,6 +208,19 @@ export default function App() {
     }, 600)
     return () => clearTimeout(expensesSyncTimer.current)
   }, [expenses, token, authReady])
+
+  useEffect(() => {
+    if (!token || !authReady) return undefined
+    if (skipNextPrayersSync.current) {
+      skipNextPrayersSync.current = false
+      return undefined
+    }
+    clearTimeout(prayersSyncTimer.current)
+    prayersSyncTimer.current = setTimeout(() => {
+      syncPrayers(token, prayers).catch((error) => setAuthError(error.message || 'Prayers sync failed'))
+    }, 600)
+    return () => clearTimeout(prayersSyncTimer.current)
+  }, [prayers, token, authReady])
 
   const activePage = useMemo(
     () => pages.find((page) => page.id === pageId) || null,
@@ -280,6 +313,7 @@ export default function App() {
     setHabits(loadHabits())
     setLibrary(loadLibrary())
     setExpenses(loadExpenses())
+    setPrayers(loadPrayers())
     setAuthError('')
     setAuthNotice('')
     setAuthReady(true)
@@ -562,6 +596,15 @@ export default function App() {
         >
           Money
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={homeTab === 'prayers'}
+          className={homeTab === 'prayers' ? 'on' : ''}
+          onClick={() => setHomeTab('prayers')}
+        >
+          Prayers
+        </button>
       </div>
 
       {homeTab === 'pages' ? (
@@ -673,6 +716,17 @@ export default function App() {
                               <span className="todo-priority">P{todoIndex + 1}</span>{' '}
                               {todo.text || 'Untitled to-do'}
                             </strong>
+                            {todo.reminderAt ? (
+                              <span
+                                className={`home-todo-reminder ${
+                                  !todo.done && new Date(todo.reminderAt).getTime() <= Date.now()
+                                    ? 'is-due'
+                                    : ''
+                                }`}
+                              >
+                                Reminder · {formatReminder(todo.reminderAt)}
+                              </span>
+                            ) : null}
                             {pad ? (
                               <button
                                 type="button"
@@ -761,6 +815,16 @@ export default function App() {
 
       {homeTab === 'money' ? (
         <ExpensesHub expenses={expenses} pages={pages} onChange={setExpenses} />
+      ) : null}
+
+      {homeTab === 'prayers' ? (
+        <PrayersHub
+          prayers={prayers}
+          pages={pages}
+          onChange={setPrayers}
+          onPagesChange={setPages}
+          onOpenPad={openPage}
+        />
       ) : null}
 
       {pendingDelete ? (

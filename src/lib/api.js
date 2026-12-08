@@ -129,3 +129,11 @@ export function syncExpenses(token, expenses) {
     body: { expenses },
   })
 }
+
+export function syncPrayers(token, prayers) {
+  return request('/api/v1/prayers', {
+    method: 'PUT',
+    token,
+    body: { prayers },
+  })
+}

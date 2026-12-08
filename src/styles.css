@@ -833,7 +833,8 @@ button {
   align-items: center;
 }
 
-.todo-pad-link {
+.todo-pad-link,
+.todo-reminder {
   display: inline-flex;
   gap: 0.4rem;
   align-items: center;
@@ -842,13 +843,35 @@ button {
 }
 
 .todo-pad-link select,
-.todo-add select {
+.todo-add select,
+.todo-reminder input {
   min-height: 2rem;
   padding: 0.25rem 0.55rem;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: rgba(0, 0, 0, 0.18);
   color: inherit;
+}
+
+.todo-reminder input {
+  border-radius: 0.65rem;
+  color-scheme: dark;
+}
+
+.todo-reminder-hint {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.home-todo-reminder {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.home-todo-reminder.is-due {
+  color: #f0b35a;
 }
 
 .todo-jump {
@@ -1029,6 +1052,17 @@ button {
   align-items: center;
 }
 
+.pad-tools-base {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  margin-top: 0.35rem;
+  padding: 0.65rem 0.75rem;
+  border-top: 1px solid var(--line);
+  background: rgba(16, 21, 27, 0.94);
+  backdrop-filter: blur(10px);
+}
+
 .pad-mode-switch {
   display: inline-flex;
   gap: 0.25rem;
@@ -1075,50 +1109,6 @@ button {
 
 .pad-note-body::placeholder {
   color: rgba(40, 55, 70, 0.45);
-}
-
-.pad-interaction-dock {
-  position: sticky;
-  bottom: max(0.85rem, env(safe-area-inset-bottom));
-  z-index: 8;
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 0.85rem 0.85rem;
-  margin-top: -3.75rem;
-  pointer-events: none;
-}
-
-.pad-interaction-toggle {
-  pointer-events: auto;
-  display: grid;
-  gap: 0.05rem;
-  min-width: 5.6rem;
-  min-height: 2.85rem;
-  padding: 0.45rem 0.85rem;
-  border-radius: 999px;
-  border: 1px solid rgba(47, 143, 153, 0.45);
-  background: rgba(16, 24, 30, 0.92);
-  color: #e8eef4;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
-  text-align: left;
-}
-
-.pad-interaction-toggle.is-write {
-  border-color: rgba(47, 143, 153, 0.75);
-  background: rgba(47, 143, 153, 0.92);
-  color: #041014;
-}
-
-.pad-interaction-label {
-  font-size: 0.92rem;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.pad-interaction-hint {
-  font-size: 0.68rem;
-  opacity: 0.78;
-  line-height: 1.2;
 }
 
 .pad-tools button,
@@ -1931,7 +1921,9 @@ button {
   .expenses-overview,
   .expenses-grid,
   .budget-form,
-  .expense-form {
+  .expense-form,
+  .prayers-overview,
+  .prayer-form {
     grid-template-columns: 1fr;
   }
 
@@ -1940,12 +1932,14 @@ button {
   }
 }
 
+.prayers-hub,
 .expenses-hub {
   display: grid;
   gap: 1.25rem;
   animation: rise 700ms ease both;
 }
 
+.prayers-hero h2,
 .expenses-hero h2 {
   margin: 0;
   font-family: 'Fraunces', serif;
@@ -1953,11 +1947,174 @@ button {
   font-weight: 500;
 }
 
+.prayers-hero p,
 .expenses-hero p {
   margin: 0.45rem 0 0;
   color: var(--muted);
   max-width: 36rem;
   line-height: 1.5;
+}
+
+.prayers-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.prayer-stat,
+.prayer-panel {
+  padding: 1rem 1.05rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 1.15rem;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.prayer-stat {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.prayer-stat span,
+.prayer-panel-head span,
+.prayer-pad-label,
+.prayer-count,
+.prayer-empty {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.prayer-stat strong {
+  font-family: 'Fraunces', serif;
+  font-size: 1.55rem;
+  font-weight: 500;
+}
+
+.prayer-panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: baseline;
+  margin-bottom: 0.85rem;
+}
+
+.prayer-panel-head h3 {
+  margin: 0;
+  font-family: 'Fraunces', serif;
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.prayer-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  align-items: end;
+}
+
+.prayer-form label {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.prayer-form input,
+.prayer-form select {
+  width: 100%;
+  min-height: 2.45rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.18);
+  color: inherit;
+}
+
+.prayer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.prayer-item {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.prayer-item.is-praying {
+  border-color: rgba(47, 143, 153, 0.55);
+}
+
+.prayer-item.is-done {
+  border-color: rgba(125, 205, 176, 0.45);
+}
+
+.prayer-main {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.prayer-title {
+  width: 100%;
+  padding: 0.2rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: 'Fraunces', serif;
+  font-size: 1.15rem;
+  outline: none;
+}
+
+.prayer-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  padding: 0.2rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  width: fit-content;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.prayer-status button {
+  min-height: 1.85rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.prayer-status button.on {
+  color: #041014;
+  background: var(--teal);
+  font-weight: 600;
+}
+
+.prayer-item.is-done .prayer-status button.on {
+  background: #7dcdb0;
+}
+
+.prayer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.prayer-actions .ghost {
+  min-height: 1.85rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.prayer-empty {
+  margin: 0;
 }
 
 .expenses-overview,
@@ -2137,8 +2294,7 @@ button {
   font-size: 0.9rem;
 }
 
-.page-money-summary .in,
-.page-money-line {
+.page-money-summary .in {
   color: #7dcdb0;
 }
 
@@ -2146,19 +2302,15 @@ button {
   color: #f0a39b;
 }
 
-.page-money-summary .net,
-.copy .page-money-line {
+.page-money-summary .net {
   color: var(--muted);
 }
 
 .copy .page-money-line {
   display: block;
   margin-top: 0.15rem;
-  font-size: 0.86rem;
-}
-
-.copy .page-money-line {
   color: var(--muted);
+  font-size: 0.86rem;
 }
 
 .expense-empty {
