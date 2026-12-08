@@ -100,6 +100,12 @@ button {
   background: rgba(232, 120, 104, 0.16);
 }
 
+.force-save-compact {
+  min-height: 2rem;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.85rem;
+}
+
 .install-hint {
   margin: 0;
   color: var(--muted);

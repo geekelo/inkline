@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { libraryRefLabel } from '../lib/library'
 import { DEFAULT_PAD_HEIGHT, MAX_PAD_HEIGHT, MIN_PAD_HEIGHT } from '../lib/storage'
+import ForceSaveButton from './ForceSaveButton'
 
 const COLORS = [
   { id: 'ink', value: '#1a1f26', label: 'Ink' },
@@ -167,7 +168,16 @@ function initialInteractionMode() {
   return window.matchMedia('(pointer: coarse)').matches ? 'view' : 'write'
 }
 
-export default function SketchPad({ pad, onChange, active, onMovePointerDown, onOpenLibrary }) {
+export default function SketchPad({
+  pad,
+  onChange,
+  active,
+  onMovePointerDown,
+  onOpenLibrary,
+  canSave = false,
+  saveStatus = 'idle',
+  onSave = null,
+}) {
   const canvasRef = useRef(null)
   const surfaceRef = useRef(null)
   const textInputRef = useRef(null)
@@ -663,6 +673,14 @@ export default function SketchPad({ pad, onChange, active, onMovePointerDown, on
             </time>
           </div>
         </div>
+        {canSave && onSave ? (
+          <ForceSaveButton
+            className="force-save-compact"
+            idleLabel="Save pad"
+            status={saveStatus}
+            onSave={onSave}
+          />
+        ) : null}
       </header>
 
       {isSketch ? (

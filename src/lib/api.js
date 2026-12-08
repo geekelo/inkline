@@ -116,6 +116,27 @@ export function syncPages(token, pages) {
   })
 }
 
+export function syncPage(token, page) {
+  return request(`/api/v1/pages/${encodeURIComponent(page.id)}`, {
+    method: 'PUT',
+    token,
+    body: { page },
+    timeoutMs: 30000,
+  })
+}
+
+export function syncPad(token, pageId, pad) {
+  return request(
+    `/api/v1/pages/${encodeURIComponent(pageId)}/pads/${encodeURIComponent(pad.id)}`,
+    {
+      method: 'PUT',
+      token,
+      body: { pad },
+      timeoutMs: 30000,
+    },
+  )
+}
+
 export function syncHabits(token, habits) {
   return request('/api/v1/habits', {
     method: 'PUT',

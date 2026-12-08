@@ -20,6 +20,8 @@ import {
   syncExpenses,
   syncHabits,
   syncLibrary,
+  syncPad,
+  syncPage,
   syncPages,
   syncPrayers,
 } from './lib/api'
@@ -62,7 +64,8 @@ export default function App() {
   const [authReady, setAuthReady] = useState(!stored?.token)
   const [authError, setAuthError] = useState('')
   const [authNotice, setAuthNotice] = useState('')
-  const [saveStatus, setSaveStatus] = useState('idle')
+  const [pageSaveStatuses, setPageSaveStatuses] = useState({})
+  const [padSaveStatuses, setPadSaveStatuses] = useState({})
   const [pageId, setPageId] = useState(null)
   const [focusPadId, setFocusPadId] = useState(null)
   const [homeTab, setHomeTab] = useState('pages')
@@ -262,55 +265,55 @@ export default function App() {
     [pages],
   )
 
-  function clearSyncTimers() {
-    clearTimeout(pagesSyncTimer.current)
-    clearTimeout(habitsSyncTimer.current)
-    clearTimeout(librarySyncTimer.current)
-    clearTimeout(expensesSyncTimer.current)
-    clearTimeout(prayersSyncTimer.current)
+  function setTimedStatus(setter, id, value) {
+    setter((current) => ({ ...current, [id]: value }))
+    if (value === 'saved') {
+      clearTimeout(saveNoticeTimer.current)
+      saveNoticeTimer.current = setTimeout(() => {
+        setter((current) => ({ ...current, [id]: 'idle' }))
+      }, 2200)
+    }
   }
 
-  async function forceSave() {
-    if (!token || !authReady || saveStatus === 'saving') return
-    clearSyncTimers()
+  async function savePageNow(page) {
+    if (!token || !authReady || !page?.id) return
+    if (pageSaveStatuses[page.id] === 'saving') return
+    clearTimeout(pagesSyncTimer.current)
+    // Prefer the freshest page from state.
+    const latest = pages.find((item) => item.id === page.id) || page
     savePages(pages)
-    saveHabits(habits)
-    saveLibrary(library)
-    saveExpenses(expenses)
-    savePrayers(prayers)
-    setSaveStatus('saving')
+    setTimedStatus(setPageSaveStatuses, page.id, 'saving')
     setAuthError('')
-
-    const jobs = [
-      ['Pages', syncPages(token, pages)],
-      ['Streaks', syncHabits(token, habits)],
-      ['Library', syncLibrary(token, library)],
-      ['Money', syncExpenses(token, expenses)],
-      ['Prayers', syncPrayers(token, prayers)],
-    ]
-
     try {
-      const results = await Promise.allSettled(jobs.map(([, promise]) => promise))
-      const failures = results
-        .map((result, index) =>
-          result.status === 'rejected'
-            ? `${jobs[index][0]}: ${result.reason?.message || 'failed'}`
-            : null,
-        )
-        .filter(Boolean)
-
-      if (failures.length) {
-        setSaveStatus('error')
-        setAuthError(failures.join(' · '))
-        return
-      }
-
-      setSaveStatus('saved')
-      clearTimeout(saveNoticeTimer.current)
-      saveNoticeTimer.current = setTimeout(() => setSaveStatus('idle'), 2200)
+      await syncPage(token, latest)
+      setTimedStatus(setPageSaveStatuses, page.id, 'saved')
     } catch (error) {
-      setSaveStatus('error')
-      setAuthError(error.message || 'Save failed')
+      setTimedStatus(setPageSaveStatuses, page.id, 'error')
+      setAuthError(error.message || 'Page save failed')
+    }
+  }
+
+  async function savePadNow(page, pad) {
+    if (!token || !authReady || !page?.id || !pad?.id) return
+    if (padSaveStatuses[pad.id] === 'saving') return
+    clearTimeout(pagesSyncTimer.current)
+    const latestPage = pages.find((item) => item.id === page.id) || page
+    const latestPad = (latestPage.pads || []).find((item) => item.id === pad.id) || pad
+    savePages(pages)
+    setTimedStatus(setPadSaveStatuses, pad.id, 'saving')
+    setAuthError('')
+    try {
+      try {
+        await syncPad(token, latestPage.id, latestPad)
+      } catch (error) {
+        // First save for a local-only page: create/update the whole page once.
+        if (!/not found/i.test(error.message || '')) throw error
+        await syncPage(token, latestPage)
+      }
+      setTimedStatus(setPadSaveStatuses, pad.id, 'saved')
+    } catch (error) {
+      setTimedStatus(setPadSaveStatuses, pad.id, 'error')
+      setAuthError(error.message || 'Pad save failed')
     }
   }
 
@@ -610,9 +613,11 @@ export default function App() {
           onBack={goBackFromPage}
           onChange={upsertPage}
           onOpenLibrary={openLibraryContent}
-          saveStatus={saveStatus}
-          onForceSave={forceSave}
-          canForceSave={Boolean(token)}
+          canSave={Boolean(token)}
+          pageSaveStatus={pageSaveStatuses[activePage.id] || 'idle'}
+          onSavePage={() => savePageNow(activePage)}
+          padSaveStatuses={padSaveStatuses}
+          onSavePad={(pad) => savePadNow(activePage, pad)}
         />
       </div>
     )
@@ -641,9 +646,6 @@ export default function App() {
           <button type="button" className="primary" onClick={startPage}>
             New page
           </button>
-          {token ? (
-            <ForceSaveButton status={saveStatus} onSave={forceSave} />
-          ) : null}
           <InstallAppButton />
         </div>
       </header>
@@ -658,9 +660,6 @@ export default function App() {
           >
             Pages
           </BackButton>
-        ) : null}
-        {token ? (
-          <ForceSaveButton status={saveStatus} onSave={forceSave} />
         ) : null}
         <div className="home-tabs" role="tablist" aria-label="Home views">
         <button
@@ -764,6 +763,14 @@ export default function App() {
                   </div>
                 </button>
                 <div className="page-card-actions">
+                  {token ? (
+                    <ForceSaveButton
+                      className="force-save-compact"
+                      idleLabel="Save page"
+                      status={pageSaveStatuses[page.id] || 'idle'}
+                      onSave={() => savePageNow(page)}
+                    />
+                  ) : null}
                   <button
                     type="button"
                     className="ghost"
