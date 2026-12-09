@@ -124,6 +124,14 @@ button {
   margin-left: auto;
 }
 
+.pad-delete {
+  min-height: 2rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 120, 104, 0.35);
+  font-size: 0.85rem;
+}
+
 .error-boundary-detail {
   margin: 1rem 0 0;
   max-width: 40rem;
@@ -639,15 +647,19 @@ button {
 .confirm-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 50;
   display: grid;
   place-items: center;
-  padding: 1.25rem;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   background: rgba(8, 12, 16, 0.72);
+  backdrop-filter: blur(6px);
 }
 
 .confirm-dialog {
-  width: min(100%, 22rem);
+  width: min(100%, 24rem);
+  max-height: min(85vh, 32rem);
+  overflow: auto;
   padding: 1.25rem 1.2rem 1.15rem;
   border: 1px solid var(--line);
   border-radius: 1.1rem;
@@ -672,25 +684,72 @@ button {
 .confirm-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 0.55rem;
   margin-top: 1.15rem;
 }
 
-.confirm-actions .ghost {
-  min-height: 2.3rem;
-  padding: 0.4rem 0.85rem;
+.confirm-actions .ghost,
+.confirm-actions .primary,
+.confirm-danger {
+  min-height: 2.75rem;
+  min-width: 6.5rem;
+  padding: 0.55rem 1rem;
   border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.confirm-actions .ghost {
   border: 1px solid var(--line);
 }
 
 .confirm-danger {
-  min-height: 2.3rem;
-  padding: 0.4rem 0.95rem;
-  border-radius: 999px;
   border: 0;
   background: var(--coral);
   color: #fff;
-  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .confirm-backdrop {
+    place-items: end center;
+    padding: 0;
+  }
+
+  .confirm-dialog {
+    width: 100%;
+    max-width: none;
+    max-height: min(78vh, 28rem);
+    border-radius: 1.25rem 1.25rem 0 0;
+    border-bottom: 0;
+    padding: 1.2rem 1.15rem calc(1.15rem + env(safe-area-inset-bottom));
+    animation: confirm-rise 220ms ease both;
+  }
+
+  .confirm-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem;
+  }
+
+  .confirm-actions .ghost,
+  .confirm-actions .primary,
+  .confirm-danger {
+    width: 100%;
+    min-width: 0;
+    min-height: 3rem;
+  }
+}
+
+@keyframes confirm-rise {
+  from {
+    transform: translateY(18%);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
 .timeline-view {

@@ -60,6 +60,20 @@ export default function PageTimeline({
     })
   }
 
+  function deletePad(pad) {
+    if (!pad?.id) return
+    const nextPads = pads.filter((item) => item.id !== pad.id)
+    const nextTodos = todos.map((todo) =>
+      todo.padId === pad.id ? { ...todo, padId: null } : todo,
+    )
+    onChange({
+      ...page,
+      pads: nextPads.length ? nextPads : [createPad()],
+      todos: nextTodos,
+      updatedAt: new Date().toISOString(),
+    })
+  }
+
   function rename(title) {
     onChange({ ...page, title, updatedAt: new Date().toISOString() })
   }
@@ -198,6 +212,8 @@ export default function PageTimeline({
               refreshStatus={padRefreshStatuses[pad.id] || 'idle'}
               onSave={() => onSavePad?.(pad)}
               onRefresh={() => onRefreshPad?.(pad)}
+              onDelete={deletePad}
+              canDelete={pads.length > 1}
             />
           </div>
         ))}

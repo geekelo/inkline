@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { libraryRefLabel } from '../lib/library'
 import { DEFAULT_PAD_HEIGHT, MAX_PAD_HEIGHT, MIN_PAD_HEIGHT } from '../lib/storage'
+import ConfirmDialog from './ConfirmDialog'
 import SyncActionButton from './SyncActionButton'
 
 const COLORS = [
@@ -180,6 +181,8 @@ export default function SketchPad({
   refreshStatus = 'idle',
   onSave = null,
   onRefresh = null,
+  onDelete = null,
+  canDelete = true,
 }) {
   const canvasRef = useRef(null)
   const surfaceRef = useRef(null)
@@ -200,9 +203,15 @@ export default function SketchPad({
   const [surfaceSize, setSurfaceSize] = useState({ width: CANVAS_WIDTH, height: padHeight })
   const [movingNoteId, setMovingNoteId] = useState(null)
   const [interaction, setInteraction] = useState(initialInteractionMode)
+  const [confirmAction, setConfirmAction] = useState(null)
   const mode = pad.mode === 'text' ? 'text' : 'sketch'
   const isSketch = mode === 'sketch'
   const canWrite = interaction === 'write'
+  const hasContent = Boolean(
+    (Array.isArray(pad.strokes) && pad.strokes.length) ||
+      draft ||
+      (pad.noteBody || '').trim(),
+  )
 
   useEffect(() => {
     setLiveHeight(padHeight)
@@ -608,7 +617,20 @@ export default function SketchPad({
   function clearPad() {
     setDraft(null)
     draftRef.current = null
-    commit([])
+    if (isSketch) commit([])
+    else {
+      onChange({
+        ...pad,
+        noteBody: '',
+        updatedAt: new Date().toISOString(),
+      })
+    }
+  }
+
+  function runConfirmedAction() {
+    if (confirmAction === 'clear') clearPad()
+    if (confirmAction === 'delete') onDelete?.(pad)
+    setConfirmAction(null)
   }
 
   function updateDraft(patch) {
@@ -676,28 +698,35 @@ export default function SketchPad({
             </time>
           </div>
         </div>
-        {canSync ? (
-          <div className="sync-action-group pad-sync-actions">
-            {onSave ? (
-              <SyncActionButton
-                kind="save"
-                className="sync-action-compact"
-                idleLabel="Save pad"
-                status={saveStatus}
-                onClick={onSave}
-              />
-            ) : null}
-            {onRefresh ? (
-              <SyncActionButton
-                kind="refresh"
-                className="sync-action-compact"
-                idleLabel="Refresh pad"
-                status={refreshStatus}
-                onClick={onRefresh}
-              />
-            ) : null}
-          </div>
-        ) : null}
+        <div className="sync-action-group pad-sync-actions">
+          {canSync && onSave ? (
+            <SyncActionButton
+              kind="save"
+              className="sync-action-compact"
+              idleLabel="Save pad"
+              status={saveStatus}
+              onClick={onSave}
+            />
+          ) : null}
+          {canSync && onRefresh ? (
+            <SyncActionButton
+              kind="refresh"
+              className="sync-action-compact"
+              idleLabel="Refresh pad"
+              status={refreshStatus}
+              onClick={onRefresh}
+            />
+          ) : null}
+          {canDelete && onDelete ? (
+            <button
+              type="button"
+              className="delete pad-delete"
+              onClick={() => setConfirmAction('delete')}
+            >
+              Delete pad
+            </button>
+          ) : null}
+        </div>
       </header>
 
       {isSketch ? (
@@ -923,12 +952,42 @@ export default function SketchPad({
             <button type="button" onClick={undo} disabled={!pad.strokes?.length && !draft}>
               Undo
             </button>
-            <button type="button" className="ghost" onClick={clearPad} disabled={!pad.strokes?.length && !draft}>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => setConfirmAction('clear')}
+              disabled={!hasContent}
+            >
               Clear
             </button>
           </>
         ) : null}
+        {!isSketch && canWrite ? (
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => setConfirmAction('clear')}
+            disabled={!hasContent}
+          >
+            Clear
+          </button>
+        ) : null}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        title={confirmAction === 'delete' ? 'Delete pad?' : 'Clear pad?'}
+        description={
+          confirmAction === 'delete'
+            ? `“${pad.title?.trim() || 'This pad'}” will be removed from the page. This can’t be undone.`
+            : 'All ink and notes on this pad will be wiped. This can’t be undone.'
+        }
+        confirmLabel={confirmAction === 'delete' ? 'Delete' : 'Clear'}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={runConfirmedAction}
+        titleId={`pad-${pad.id}-confirm-title`}
+        descriptionId={`pad-${pad.id}-confirm-desc`}
+      />
     </article>
   )
 }
