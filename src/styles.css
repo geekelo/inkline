@@ -832,20 +832,13 @@ button {
   color: #fff;
 }
 
-@media (max-width: 720px) {
-  .confirm-backdrop {
-    place-items: end center;
-    padding: 0;
-  }
-
+@media (max-width: 1024px) {
   .confirm-dialog {
-    width: 100%;
-    max-width: none;
-    max-height: min(78vh, 28rem);
-    border-radius: 1.25rem 1.25rem 0 0;
-    border-bottom: 0;
-    padding: 1.2rem 1.15rem calc(1.15rem + env(safe-area-inset-bottom));
-    animation: confirm-rise 220ms ease both;
+    width: min(100%, 26rem);
+    max-height: min(80vh, 30rem);
+    border-radius: 1.25rem;
+    padding: 1.3rem 1.2rem 1.2rem;
+    animation: confirm-pop 200ms ease both;
   }
 
   .confirm-actions {
@@ -863,10 +856,10 @@ button {
   }
 }
 
-@keyframes confirm-rise {
+@keyframes confirm-pop {
   from {
-    transform: translateY(18%);
-    opacity: 0.7;
+    transform: scale(0.94);
+    opacity: 0;
   }
   to {
     transform: translateY(0);
