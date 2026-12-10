@@ -1,3 +1,6 @@
+import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
+
 export default function ConfirmDialog({
   open,
   title,
@@ -10,17 +13,25 @@ export default function ConfirmDialog({
   titleId = 'confirm-dialog-title',
   descriptionId = 'confirm-dialog-desc',
 }) {
-  if (!open) return null
+  useEffect(() => {
+    if (!open) return undefined
+    const { style } = document.body
+    const previousOverflow = style.overflow
+    style.overflow = 'hidden'
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') onCancel?.()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      style.overflow = previousOverflow
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open, onCancel])
 
-  return (
-    <div
-      className="confirm-backdrop"
-      role="presentation"
-      onClick={onCancel}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') onCancel?.()
-      }}
-    >
+  if (!open || typeof document === 'undefined') return null
+
+  return createPortal(
+    <div className="confirm-backdrop" role="presentation" onClick={onCancel}>
       <div
         className="confirm-dialog"
         role="alertdialog"
@@ -44,6 +55,7 @@ export default function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

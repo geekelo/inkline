@@ -3,7 +3,6 @@ import AuthBar from './components/AuthBar'
 import BackButton from './components/BackButton'
 import ExpensesHub from './components/ExpensesHub'
 import HabitsHub from './components/HabitsHub'
-import SyncActionButton from './components/SyncActionButton'
 import InstallAppButton from './components/InstallAppButton'
 import LibraryHub from './components/LibraryHub'
 import PageTimeline from './components/PageTimeline'
@@ -861,24 +860,6 @@ export default function App() {
                   </div>
                 </button>
                 <div className="page-card-actions">
-                  {token ? (
-                    <>
-                      <SyncActionButton
-                        kind="save"
-                        className="sync-action-compact"
-                        idleLabel="Save page"
-                        status={pageSaveStatuses[page.id] || 'idle'}
-                        onClick={() => savePageNow(page)}
-                      />
-                      <SyncActionButton
-                        kind="refresh"
-                        className="sync-action-compact"
-                        idleLabel="Refresh"
-                        status={pageRefreshStatuses[page.id] || 'idle'}
-                        onClick={() => refreshPageNow(page)}
-                      />
-                    </>
-                  ) : null}
                   <button
                     type="button"
                     className="ghost"
