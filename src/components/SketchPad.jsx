@@ -699,24 +699,6 @@ export default function SketchPad({
           </div>
         </div>
         <div className="sync-action-group pad-sync-actions">
-          {canSync && onSave ? (
-            <SyncActionButton
-              kind="save"
-              className="sync-action-compact"
-              idleLabel="Save pad"
-              status={saveStatus}
-              onClick={onSave}
-            />
-          ) : null}
-          {canSync && onRefresh ? (
-            <SyncActionButton
-              kind="refresh"
-              className="sync-action-compact"
-              idleLabel="Refresh pad"
-              status={refreshStatus}
-              onClick={onRefresh}
-            />
-          ) : null}
           {canDelete && onDelete ? (
             <button
               type="button"
@@ -971,6 +953,28 @@ export default function SketchPad({
           >
             Clear
           </button>
+        ) : null}
+        {canSync && (onSave || onRefresh) ? (
+          <div className="sync-action-group pad-base-sync">
+            {onSave ? (
+              <SyncActionButton
+                kind="save"
+                className="sync-action-compact"
+                idleLabel="Save pad"
+                status={saveStatus}
+                onClick={onSave}
+              />
+            ) : null}
+            {onRefresh ? (
+              <SyncActionButton
+                kind="refresh"
+                className="sync-action-compact"
+                idleLabel="Refresh pad"
+                status={refreshStatus}
+                onClick={onRefresh}
+              />
+            ) : null}
+          </div>
         ) : null}
       </div>
 

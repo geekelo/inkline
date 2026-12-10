@@ -4,7 +4,7 @@ import SketchPad from './SketchPad'
 import SyncActionButton from './SyncActionButton'
 import TodoList from './TodoList'
 import { formatMoney, pageMoneyTotals } from '../lib/expenses'
-import { createPad } from '../lib/storage'
+import { createPad, padLabel } from '../lib/storage'
 
 export default function PageTimeline({
   page,
@@ -32,6 +32,7 @@ export default function PageTimeline({
   const dragOverRef = useRef(null)
   const [dragOverId, setDragOverId] = useState(null)
   const [draggingId, setDraggingId] = useState(null)
+  const [padMenuOpen, setPadMenuOpen] = useState(false)
 
   useEffect(() => {
     if (focusPadId) return
@@ -133,7 +134,12 @@ export default function PageTimeline({
 
   function openPad(padId) {
     const node = document.querySelector(`[data-pad-id="${padId}"]`)
-    node?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    node?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  function jumpToPad(padId) {
+    setPadMenuOpen(false)
+    if (padId) openPad(padId)
   }
 
   return (
@@ -159,6 +165,23 @@ export default function PageTimeline({
               />
             ) : null}
           </div>
+        ) : null}
+        {pads.length > 1 ? (
+          <label className="pad-jump">
+            <span className="sr-only">Jump to pad</span>
+            <select
+              value=""
+              aria-label="Jump to pad"
+              onChange={(event) => jumpToPad(event.target.value)}
+            >
+              <option value="">Jump to pad…</option>
+              {pads.map((pad, index) => (
+                <option key={pad.id} value={pad.id}>
+                  {padLabel(pad, index)}
+                </option>
+              ))}
+            </select>
+          </label>
         ) : null}
       </div>
       <header className="timeline-header">
@@ -225,6 +248,43 @@ export default function PageTimeline({
           New sketch pad
         </button>
       </div>
+
+      {pads.length ? (
+        <div className="pad-fab-wrap">
+          {padMenuOpen ? (
+            <>
+              <button
+                type="button"
+                className="pad-fab-scrim"
+                aria-label="Close pad list"
+                onClick={() => setPadMenuOpen(false)}
+              />
+              <nav className="pad-fab-menu" aria-label="Pads on this page">
+                <p>Pads</p>
+                <ul>
+                  {pads.map((pad, index) => (
+                    <li key={pad.id}>
+                      <button type="button" onClick={() => jumpToPad(pad.id)}>
+                        <span>{index + 1}</span>
+                        {padLabel(pad, index)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </>
+          ) : null}
+          <button
+            type="button"
+            className={`pad-fab ${padMenuOpen ? 'is-open' : ''}`}
+            aria-expanded={padMenuOpen}
+            aria-label={padMenuOpen ? 'Close pad list' : 'Show pad list'}
+            onClick={() => setPadMenuOpen((open) => !open)}
+          >
+            {padMenuOpen ? '×' : '☰'}
+          </button>
+        </div>
+      ) : null}
     </section>
   )
 }
