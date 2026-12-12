@@ -72,12 +72,26 @@ button {
   align-items: center;
 }
 
+.install-app-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
 .install-app,
 .sync-action {
   min-height: 2.5rem;
   padding: 0.45rem 0.95rem;
   border-radius: 999px;
   border: 1px solid var(--line);
+}
+
+.install-app.is-ready {
+  border-color: rgba(47, 143, 153, 0.75);
+  background: var(--teal);
+  color: #041014;
+  font-weight: 700;
 }
 
 .sync-action {
@@ -513,6 +527,22 @@ button {
   line-height: 1;
 }
 
+.page-jump {
+  margin-left: auto;
+  min-width: 0;
+}
+
+.page-jump select {
+  max-width: min(14rem, 46vw);
+  min-height: 2.35rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .home-nav {
   position: sticky;
   top: 0;
@@ -639,6 +669,7 @@ button {
   align-items: center;
   width: 100%;
   padding: 0.75rem;
+  scroll-margin-top: 5rem;
   text-align: left;
   border: 1px solid var(--line);
   border-radius: 1.1rem;

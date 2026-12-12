@@ -503,6 +503,16 @@ export default function App() {
     setPageId(id)
   }
 
+  function jumpToPage(id) {
+    if (!id) return
+    setHomeTab('pages')
+    setLibraryReturn(null)
+    requestAnimationFrame(() => {
+      const node = document.querySelector(`[data-page-id="${id}"]`)
+      node?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
+
   function goBackFromPage() {
     const tab = returnTab || 'pages'
     setPageId(null)
@@ -816,6 +826,23 @@ export default function App() {
           Prayers
         </button>
         </div>
+        {homeTab === 'pages' && pages.length > 1 ? (
+          <label className="page-jump">
+            <span className="sr-only">Jump to page</span>
+            <select
+              value=""
+              aria-label="Jump to page"
+              onChange={(event) => jumpToPage(event.target.value)}
+            >
+              <option value="">Jump to page…</option>
+              {pages.map((page) => (
+                <option key={page.id} value={page.id}>
+                  {page.title || 'Untitled'}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
       </div>
 
       {homeTab === 'pages' ? (
