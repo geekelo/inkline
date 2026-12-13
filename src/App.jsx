@@ -4,6 +4,7 @@ import BackButton from './components/BackButton'
 import ExpensesHub from './components/ExpensesHub'
 import HabitsHub from './components/HabitsHub'
 import InstallAppButton from './components/InstallAppButton'
+import JumpListDropdown from './components/JumpListDropdown'
 import LibraryHub from './components/LibraryHub'
 import PageTimeline from './components/PageTimeline'
 import PrayersHub from './components/PrayersHub'
@@ -827,21 +828,17 @@ export default function App() {
         </button>
         </div>
         {homeTab === 'pages' && pages.length > 1 ? (
-          <label className="page-jump">
-            <span className="sr-only">Jump to page</span>
-            <select
-              value=""
-              aria-label="Jump to page"
-              onChange={(event) => jumpToPage(event.target.value)}
-            >
-              <option value="">Jump to page…</option>
-              {pages.map((page) => (
-                <option key={page.id} value={page.id}>
-                  {page.title || 'Untitled'}
-                </option>
-              ))}
-            </select>
-          </label>
+          <JumpListDropdown
+            className="page-jump"
+            triggerLabel="Jump to page…"
+            menuTitle="Pages · rearrange"
+            items={pages.map((page) => ({
+              id: page.id,
+              title: page.title || 'Untitled',
+            }))}
+            onJump={jumpToPage}
+            onMove={movePage}
+          />
         ) : null}
       </div>
 

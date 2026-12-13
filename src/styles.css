@@ -155,20 +155,10 @@ button {
   border: 0;
 }
 
-.pad-jump {
+.pad-jump,
+.page-jump {
   margin-left: auto;
   min-width: 0;
-}
-
-.pad-jump select {
-  max-width: min(14rem, 46vw);
-  min-height: 2.35rem;
-  padding: 0.35rem 0.75rem;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: rgba(0, 0, 0, 0.28);
-  color: var(--ink);
-  font-weight: 600;
 }
 
 .pad-fab-wrap {
@@ -205,7 +195,7 @@ button {
   right: 0;
   bottom: 3.85rem;
   z-index: 1;
-  width: min(18rem, calc(100vw - 2rem));
+  width: min(20rem, calc(100vw - 2rem));
   max-height: min(60vh, 26rem);
   overflow: auto;
   padding: 0.75rem;
@@ -223,7 +213,47 @@ button {
   letter-spacing: 0.06em;
 }
 
-.pad-fab-menu ul {
+.jump-list {
+  position: relative;
+  z-index: 12;
+}
+
+.jump-list-trigger {
+  max-width: min(14rem, 46vw);
+  min-height: 2.35rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.jump-list-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 13;
+  width: min(20rem, calc(100vw - 2rem));
+  max-height: min(60vh, 26rem);
+  overflow: auto;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: #12181e;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+}
+
+.jump-list-menu p,
+.pad-fab-menu p {
+  margin: 0 0 0.5rem 0.35rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.jump-list-rows {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -231,7 +261,14 @@ button {
   gap: 0.2rem;
 }
 
-.pad-fab-menu li button {
+.jump-list-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.jump-list-item {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -244,11 +281,11 @@ button {
   overflow-wrap: anywhere;
 }
 
-.pad-fab-menu li button:hover {
+.jump-list-item:hover {
   background: rgba(255, 255, 255, 0.06);
 }
 
-.pad-fab-menu li button span {
+.jump-list-item span {
   flex: none;
   display: grid;
   place-items: center;
@@ -258,6 +295,23 @@ button {
   background: rgba(47, 143, 153, 0.2);
   color: var(--muted);
   font-size: 0.78rem;
+}
+
+.jump-list-move {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.jump-list-move .ghost {
+  min-width: 2.1rem;
+  min-height: 2.1rem;
+  padding: 0;
+  border-radius: 0.55rem;
+  font-size: 0.95rem;
+}
+
+.jump-list-move .ghost:disabled {
+  opacity: 0.35;
 }
 
 .pad-delete {
@@ -490,7 +544,7 @@ button {
 .nav-back-bar {
   position: sticky;
   top: 0;
-  z-index: 9;
+  z-index: 14;
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -527,26 +581,10 @@ button {
   line-height: 1;
 }
 
-.page-jump {
-  margin-left: auto;
-  min-width: 0;
-}
-
-.page-jump select {
-  max-width: min(14rem, 46vw);
-  min-height: 2.35rem;
-  padding: 0.35rem 0.75rem;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: rgba(0, 0, 0, 0.28);
-  color: var(--ink);
-  font-weight: 600;
-}
-
 .home-nav {
   position: sticky;
   top: 0;
-  z-index: 8;
+  z-index: 14;
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem;

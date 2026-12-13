@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import BackButton from './BackButton'
+import JumpListDropdown, { JumpListRows } from './JumpListDropdown'
 import SketchPad from './SketchPad'
 import SyncActionButton from './SyncActionButton'
 import TodoList from './TodoList'
@@ -98,6 +99,13 @@ export default function PageTimeline({
     onChange({ ...page, pads: next, updatedAt: new Date().toISOString() })
   }
 
+  function movePad(id, direction) {
+    const index = pads.findIndex((pad) => pad.id === id)
+    const nextIndex = index + direction
+    if (index < 0 || nextIndex < 0 || nextIndex >= pads.length) return
+    reorderPads(id, pads[nextIndex].id)
+  }
+
   function beginPadDrag(event, padId) {
     event.preventDefault()
     event.stopPropagation()
@@ -167,21 +175,17 @@ export default function PageTimeline({
           </div>
         ) : null}
         {pads.length > 1 ? (
-          <label className="pad-jump">
-            <span className="sr-only">Jump to pad</span>
-            <select
-              value=""
-              aria-label="Jump to pad"
-              onChange={(event) => jumpToPad(event.target.value)}
-            >
-              <option value="">Jump to pad…</option>
-              {pads.map((pad, index) => (
-                <option key={pad.id} value={pad.id}>
-                  {padLabel(pad, index)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <JumpListDropdown
+            className="pad-jump"
+            triggerLabel="Jump to pad…"
+            menuTitle="Pads · rearrange"
+            items={pads.map((pad, index) => ({
+              id: pad.id,
+              title: padLabel(pad, index),
+            }))}
+            onJump={jumpToPad}
+            onMove={movePad}
+          />
         ) : null}
       </div>
       <header className="timeline-header">
@@ -260,17 +264,15 @@ export default function PageTimeline({
                 onClick={() => setPadMenuOpen(false)}
               />
               <nav className="pad-fab-menu" aria-label="Pads on this page">
-                <p>Pads</p>
-                <ul>
-                  {pads.map((pad, index) => (
-                    <li key={pad.id}>
-                      <button type="button" onClick={() => jumpToPad(pad.id)}>
-                        <span>{index + 1}</span>
-                        {padLabel(pad, index)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <p>Pads · rearrange</p>
+                <JumpListRows
+                  items={pads.map((pad, index) => ({
+                    id: pad.id,
+                    title: padLabel(pad, index),
+                  }))}
+                  onJump={(id) => jumpToPad(id)}
+                  onMove={movePad}
+                />
               </nav>
             </>
           ) : null}
