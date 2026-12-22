@@ -37,6 +37,7 @@ export default function PageTimeline({
   const [dragOverId, setDragOverId] = useState(null)
   const [draggingId, setDraggingId] = useState(null)
   const [padMenuOpen, setPadMenuOpen] = useState(false)
+  const [collaborateOpen, setCollaborateOpen] = useState(false)
   const [shareEmail, setShareEmail] = useState('')
   const [shareBusy, setShareBusy] = useState(false)
   const [shareError, setShareError] = useState('')
@@ -208,6 +209,16 @@ export default function PageTimeline({
                 onClick={onRefreshPage}
               />
             ) : null}
+            {onAddShare ? (
+              <button
+                type="button"
+                className={`ghost collaborate-button ${collaborateOpen ? 'is-open' : ''}`}
+                aria-expanded={collaborateOpen}
+                onClick={() => setCollaborateOpen((open) => !open)}
+              >
+                Collaborate{sharedEmails.length ? ` · ${sharedEmails.length}` : ''}
+              </button>
+            ) : null}
           </div>
         ) : null}
         {pads.length > 1 ? (
@@ -241,11 +252,14 @@ export default function PageTimeline({
           </span>
           <span className="net">Net {formatMoney(money.net, money.currency)}</span>
         </div>
-        {canSync && onAddShare ? (
+        {page.sharedWithMe && page.ownerEmail ? (
+          <p className="page-share-owner">Shared by {page.ownerEmail}</p>
+        ) : null}
+        {canSync && onAddShare && collaborateOpen ? (
           <div className="page-share">
-            {page.sharedWithMe && page.ownerEmail ? (
-              <p className="page-share-owner">Shared by {page.ownerEmail}</p>
-            ) : null}
+            <p className="page-share-hint">
+              Add someone's email. They'll see this page in their list once they sign in with that email.
+            </p>
             <form className="page-share-form" onSubmit={handleAddShare}>
               <input
                 type="email"

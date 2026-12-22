@@ -2714,9 +2714,20 @@ button {
 }
 
 .page-share-owner {
-  margin: 0;
+  margin: 0.6rem 0 0;
   font-size: 0.86rem;
+  color: #7dcdb0;
+}
+
+.page-share-hint {
+  margin: 0;
+  font-size: 0.85rem;
   color: var(--muted);
+}
+
+.collaborate-button.is-open {
+  border-color: #7dcdb0;
+  color: #7dcdb0;
 }
 
 .page-share-form {
