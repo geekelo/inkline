@@ -133,6 +133,26 @@ export function fetchPage(token, pageId) {
   })
 }
 
+export function addPageShare(token, pageId, email) {
+  return request(`/api/v1/pages/${encodeURIComponent(pageId)}/shares`, {
+    method: 'POST',
+    token,
+    body: { email },
+    timeoutMs: 30000,
+  })
+}
+
+export function removePageShare(token, pageId, email) {
+  return request(
+    `/api/v1/pages/${encodeURIComponent(pageId)}/shares?email=${encodeURIComponent(email)}`,
+    {
+      method: 'DELETE',
+      token,
+      timeoutMs: 30000,
+    },
+  )
+}
+
 export function syncPad(token, pageId, pad) {
   return request(
     `/api/v1/pages/${encodeURIComponent(pageId)}/pads/${encodeURIComponent(pad.id)}`,

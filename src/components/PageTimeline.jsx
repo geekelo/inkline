@@ -24,16 +24,22 @@ export default function PageTimeline({
   padRefreshStatuses = {},
   onSavePad = null,
   onRefreshPad = null,
+  onAddShare = null,
+  onRemoveShare = null,
 }) {
   const money = useMemo(() => pageMoneyTotals(expenses, page.id), [expenses, page.id])
   const pads = Array.isArray(page?.pads) ? page.pads.filter(Boolean) : []
   const todos = Array.isArray(page?.todos) ? page.todos.filter(Boolean) : []
+  const sharedEmails = Array.isArray(page?.sharedEmails) ? page.sharedEmails : []
   const endRef = useRef(null)
   const dragRef = useRef(null)
   const dragOverRef = useRef(null)
   const [dragOverId, setDragOverId] = useState(null)
   const [draggingId, setDraggingId] = useState(null)
   const [padMenuOpen, setPadMenuOpen] = useState(false)
+  const [shareEmail, setShareEmail] = useState('')
+  const [shareBusy, setShareBusy] = useState(false)
+  const [shareError, setShareError] = useState('')
 
   useEffect(() => {
     if (focusPadId) return
@@ -150,6 +156,36 @@ export default function PageTimeline({
     if (padId) openPad(padId)
   }
 
+  async function handleAddShare(event) {
+    event.preventDefault()
+    if (!onAddShare || shareBusy) return
+    const trimmed = shareEmail.trim().toLowerCase()
+    if (!trimmed) return
+    setShareBusy(true)
+    setShareError('')
+    try {
+      await onAddShare(trimmed)
+      setShareEmail('')
+    } catch (error) {
+      setShareError(error.message || 'Could not share page')
+    } finally {
+      setShareBusy(false)
+    }
+  }
+
+  async function handleRemoveShare(email) {
+    if (!onRemoveShare || shareBusy) return
+    setShareBusy(true)
+    setShareError('')
+    try {
+      await onRemoveShare(email)
+    } catch (error) {
+      setShareError(error.message || 'Could not remove email')
+    } finally {
+      setShareBusy(false)
+    }
+  }
+
   return (
     <section className="timeline-view">
       <div className="nav-back-bar">
@@ -205,6 +241,47 @@ export default function PageTimeline({
           </span>
           <span className="net">Net {formatMoney(money.net, money.currency)}</span>
         </div>
+        {canSync && onAddShare ? (
+          <div className="page-share">
+            {page.sharedWithMe && page.ownerEmail ? (
+              <p className="page-share-owner">Shared by {page.ownerEmail}</p>
+            ) : null}
+            <form className="page-share-form" onSubmit={handleAddShare}>
+              <input
+                type="email"
+                value={shareEmail}
+                onChange={(event) => setShareEmail(event.target.value)}
+                placeholder="Share page by email…"
+                aria-label="Share page by email"
+                disabled={shareBusy}
+                required
+              />
+              <button type="submit" className="ghost" disabled={shareBusy || !shareEmail.trim()}>
+                {shareBusy ? 'Adding…' : 'Add'}
+              </button>
+            </form>
+            {shareError ? <p className="page-share-error">{shareError}</p> : null}
+            {sharedEmails.length > 0 ? (
+              <div className="page-share-chips" aria-label="Shared with">
+                {sharedEmails.map((email) => (
+                  <span className="page-share-chip" key={email}>
+                    {email}
+                    {onRemoveShare ? (
+                      <button
+                        type="button"
+                        aria-label={`Remove ${email}`}
+                        disabled={shareBusy}
+                        onClick={() => handleRemoveShare(email)}
+                      >
+                        ×
+                      </button>
+                    ) : null}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </header>
 
       <TodoList

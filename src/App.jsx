@@ -9,10 +9,12 @@ import LibraryHub from './components/LibraryHub'
 import PageTimeline from './components/PageTimeline'
 import PrayersHub from './components/PrayersHub'
 import {
+  addPageShare,
   clearAuth,
   fetchBootstrap,
   forgotPassword,
   getStoredAuth,
+  removePageShare,
   resetPassword,
   signIn,
   signUp,
@@ -57,6 +59,9 @@ function normalizeRemotePage(page) {
     todoDescription: page?.todoDescription || page?.todo_description || '',
     libraryPage: Boolean(page?.libraryPage),
     prayersPage: Boolean(page?.prayersPage),
+    sharedEmails: Array.isArray(page?.sharedEmails) ? page.sharedEmails : [],
+    ownerEmail: page?.ownerEmail || null,
+    sharedWithMe: Boolean(page?.sharedWithMe),
   })
 }
 
@@ -370,6 +375,38 @@ export default function App() {
       setTimedStatus(setPageRefreshStatuses, page.id, 'error')
       setAuthError(error.message || 'Page refresh failed')
     }
+  }
+
+  async function sharePageByEmail(page, email) {
+    if (!token || !authReady || !page?.id) {
+      throw new Error('Sign in to share pages.')
+    }
+    const cleaned = String(email || '').trim().toLowerCase()
+    if (!cleaned) throw new Error('Enter an email address.')
+    const latest = pages.find((item) => item.id === page.id) || page
+    let data
+    try {
+      data = await addPageShare(token, latest.id, cleaned)
+    } catch (error) {
+      if (!isMissingRouteError(error)) throw error
+      await syncPage(token, latest)
+      data = await addPageShare(token, latest.id, cleaned)
+    }
+    const remote = normalizeRemotePage(data.page || data)
+    skipNextPagesSync.current = true
+    setPages((current) => current.map((item) => (item.id === remote.id ? remote : item)))
+    return remote
+  }
+
+  async function unsharePageByEmail(page, email) {
+    if (!token || !authReady || !page?.id) {
+      throw new Error('Sign in to manage shares.')
+    }
+    const data = await removePageShare(token, page.id, email)
+    const remote = normalizeRemotePage(data.page || data)
+    skipNextPagesSync.current = true
+    setPages((current) => current.map((item) => (item.id === remote.id ? remote : item)))
+    return remote
   }
 
   async function refreshPadNow(page, pad) {
@@ -725,6 +762,8 @@ export default function App() {
           padRefreshStatuses={padRefreshStatuses}
           onSavePad={(pad) => savePadNow(activePage, pad)}
           onRefreshPad={(pad) => refreshPadNow(activePage, pad)}
+          onAddShare={(email) => sharePageByEmail(activePage, email)}
+          onRemoveShare={(email) => unsharePageByEmail(activePage, email)}
         />
       </div>
     )
@@ -881,6 +920,16 @@ export default function App() {
                       In {formatMoney(money.inflow, money.currency)} · Out{' '}
                       {formatMoney(money.outflow, money.currency)}
                     </span>
+                    {page.sharedWithMe ? (
+                      <span className="page-shared-badge">
+                        Shared by {page.ownerEmail || 'another user'}
+                      </span>
+                    ) : (page.sharedEmails || []).length > 0 ? (
+                      <span className="page-shared-badge">
+                        Shared with {page.sharedEmails.length}{' '}
+                        {page.sharedEmails.length === 1 ? 'person' : 'people'}
+                      </span>
+                    ) : null}
                   </div>
                 </button>
                 <div className="page-card-actions">

@@ -22,15 +22,29 @@ function fontSizeFor(size) {
   return Math.round(12 + size * 2.2)
 }
 
-function pointFromEvent(event, canvas) {
-  const rect = canvas.getBoundingClientRect()
+function pointFromEvent(event, canvas, rect = null) {
+  const box = rect || canvas.getBoundingClientRect()
   const source = event.touches?.[0] || event
   const pressure = typeof event.pressure === 'number' && event.pressure > 0 ? event.pressure : 0.5
   return {
-    x: ((source.clientX - rect.left) / rect.width) * canvas.width,
-    y: ((source.clientY - rect.top) / rect.height) * canvas.height,
+    x: ((source.clientX - box.left) / box.width) * canvas.width,
+    y: ((source.clientY - box.top) / box.height) * canvas.height,
     pressure,
   }
+}
+
+function drawStrokeSegment(ctx, stroke, fromPoint, toPoint) {
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.globalCompositeOperation = stroke.tool === 'eraser' ? 'destination-out' : 'source-over'
+  ctx.strokeStyle = stroke.color
+  const widthScale = stroke.tool === 'eraser' ? 2.4 : 0.7 + toPoint.pressure
+  ctx.lineWidth = stroke.size * widthScale
+  ctx.beginPath()
+  ctx.moveTo(fromPoint.x, fromPoint.y)
+  ctx.lineTo(toPoint.x, toPoint.y)
+  ctx.stroke()
+  ctx.globalCompositeOperation = 'source-over'
 }
 
 function isTextMark(mark) {
@@ -189,6 +203,8 @@ export default function SketchPad({
   const textInputRef = useRef(null)
   const noteTitleRef = useRef(null)
   const drawingRef = useRef(false)
+  const drawRectRef = useRef(null)
+  const activeStrokeRef = useRef(null)
   const marksRef = useRef(pad.strokes || [])
   const resizeRef = useRef(null)
   const draftRef = useRef(null)
@@ -568,15 +584,21 @@ export default function SketchPad({
 
     if (draft) finishTextDraft()
     canvas.setPointerCapture?.(event.pointerId)
+    const rect = canvas.getBoundingClientRect()
+    drawRectRef.current = rect
+    const startPoint = pointFromEvent(event, canvas, rect)
     drawingRef.current = true
     const stroke = {
       id: crypto.randomUUID(),
       tool,
       color,
       size,
-      points: [point],
+      points: [startPoint],
     }
-    commit([...marksRef.current, stroke])
+    activeStrokeRef.current = stroke
+    marksRef.current = [...marksRef.current, stroke]
+    const ctx = canvas.getContext('2d')
+    drawStrokeSegment(ctx, stroke, startPoint, startPoint)
   }
 
   function move(event) {
@@ -588,20 +610,27 @@ export default function SketchPad({
     if (!drawingRef.current || tool === 'text') return
     event.preventDefault()
     const canvas = canvasRef.current
-    const point = pointFromEvent(event, canvas)
-    const next = [...marksRef.current]
-    const current = { ...next[next.length - 1], points: [...next[next.length - 1].points, point] }
-    next[next.length - 1] = current
-    marksRef.current = next
+    const stroke = activeStrokeRef.current
+    if (!canvas || !stroke) return
+    const rect = drawRectRef.current || canvas.getBoundingClientRect()
     const ctx = canvas.getContext('2d')
-    drawPad(ctx, next, canvas.width, canvas.height)
+    const events = event.nativeEvent?.getCoalescedEvents?.()
+    const list = events && events.length ? events : [event]
+    for (const item of list) {
+      const point = pointFromEvent(item, canvas, rect)
+      const prev = stroke.points[stroke.points.length - 1]
+      stroke.points.push(point)
+      drawStrokeSegment(ctx, stroke, prev, point)
+    }
   }
 
   function end() {
     if (endNoteMove()) return
     if (!drawingRef.current) return
     drawingRef.current = false
-    commit(marksRef.current)
+    drawRectRef.current = null
+    activeStrokeRef.current = null
+    commit([...marksRef.current])
   }
 
   function undo() {

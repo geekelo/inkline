@@ -92,6 +92,9 @@ export function normalizePage(page) {
     todoDescription: page.todoDescription || page.todo_description || '',
     libraryPage: Boolean(page.libraryPage),
     prayersPage: Boolean(page.prayersPage),
+    sharedEmails: Array.isArray(page.sharedEmails) ? page.sharedEmails : [],
+    ownerEmail: page.ownerEmail || null,
+    sharedWithMe: Boolean(page.sharedWithMe),
     createdAt: page.createdAt || new Date().toISOString(),
     updatedAt: page.updatedAt || page.createdAt || new Date().toISOString(),
   }

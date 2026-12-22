@@ -2705,3 +2705,80 @@ button {
 .expense-empty {
   margin: 0;
 }
+
+.page-share {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.page-share-owner {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.page-share-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.page-share-form input {
+  flex: 1 1 220px;
+  max-width: 320px;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.page-share-error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #f0a39b;
+}
+
+.page-share-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.page-share-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+
+.page-share-chip button {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 0.15rem;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.page-share-chip button:hover {
+  color: var(--ink);
+}
+
+.copy .page-shared-badge {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.82rem;
+  color: #7dcdb0;
+}
